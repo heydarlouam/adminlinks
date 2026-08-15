@@ -1,0 +1,2 @@
+# adminlinks
+panel tmlinks
