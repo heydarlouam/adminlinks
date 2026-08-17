@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:html' as html;
 import 'dart:js' as js;
@@ -12,8 +13,6 @@ import 'package:shamsi_date/shamsi_date.dart';
 import 'package:dio/dio.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
-
-
 
 class ImagePickerWithUpload extends StatefulWidget {
   final String? initialImageUrl;
@@ -203,20 +202,27 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
           bytes = await _convertHeicToJpg(bytes);
 
           // تغییر نام فایل و MIME type
-          fileName = fileName.replaceAll(RegExp(r'\.heic$', caseSensitive: false), '.jpg');
-          fileName = fileName.replaceAll(RegExp(r'\.heif$', caseSensitive: false), '.jpg');
+          fileName = fileName.replaceAll(
+            RegExp(r'\.heic$', caseSensitive: false),
+            '.jpg',
+          );
+          fileName = fileName.replaceAll(
+            RegExp(r'\.heif$', caseSensitive: false),
+            '.jpg',
+          );
           mimeType = 'image/jpeg';
 
           print('✅ File converted successfully!');
           print('   📄 New file name: $fileName');
           print('   🏷️ New mime type: $mimeType');
-
         } catch (e) {
           print('❌ HEIC conversion failed: $e');
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('❌ ${e.toString().replaceFirst('Exception: ', '')}'),
+                content: Text(
+                  '❌ ${e.toString().replaceFirst('Exception: ', '')}',
+                ),
                 backgroundColor: Colors.red,
                 duration: const Duration(seconds: 4),
               ),
@@ -429,9 +435,9 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
   // حذف عکس قدیمی
   // ============================================================
   Future<void> _deleteOldImage(
-      String imageUrl,
-      Map<String, String> config,
-      ) async {
+    String imageUrl,
+    Map<String, String> config,
+  ) async {
     print('🗑️ _deleteOldImage: $imageUrl');
     try {
       final uri = Uri.parse(imageUrl);
@@ -593,17 +599,17 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
             ),
             child: hasImage
                 ? ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                _currentImageUrl!,
-                width: widget.width,
-                height: widget.height,
-                fit: widget.fit ?? BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _buildPlaceholder();
-                },
-              ),
-            )
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      _currentImageUrl!,
+                      width: widget.width,
+                      height: widget.height,
+                      fit: widget.fit ?? BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return _buildPlaceholder();
+                      },
+                    ),
+                  )
                 : _buildPlaceholder(),
           ),
           if (_isUploading || _isDeleting)
@@ -1382,10 +1388,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: actions,
       leading: showBackButton
           ? IconButton(
-        icon: const Icon(Typicons.left_open),
-        onPressed: onBackPressed ?? () => Navigator.pop(context),
-        tooltip: 'بازگشت',
-      )
+              icon: const Icon(Typicons.left_open),
+              onPressed: onBackPressed ?? () => Navigator.pop(context),
+              tooltip: 'بازگشت',
+            )
           : null,
     );
   }
@@ -1393,7 +1399,6 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
-
 
 class SharedPrefManager {
   static SharedPreferences? _prefs;
@@ -1442,6 +1447,12 @@ class SharedPrefManager {
   static const String keyArvanEndpoint = 'arvan_endpoint';
   static const String keyArvanPublicBaseUrl = 'arvan_public_base_url';
   static const String keyArvanProfileId = 'arvan_profile_id';
+// در بخش کلیدها اضافه کنید:
+  static const String keyArvanApiKeyPanel = 'arvan_api_key_panel';
+
+// در بخش Getters Arvan اضافه کنید:
+  static String get arvanApiKeyPanel =>
+      instance.getString(keyArvanApiKeyPanel) ?? '';
 
   // ============================================================
   // ذخیره اطلاعات کاربر
@@ -1594,6 +1605,7 @@ class SharedPrefManager {
     required String endpoint,
     required String publicBaseUrl,
     required String profileId,
+    String apiKeyPanel = '', // 🆕 اضافه شد
   }) async {
     final prefs = instance;
     await prefs.setString(keyArvanAccessKey, accessKey);
@@ -1603,6 +1615,7 @@ class SharedPrefManager {
     await prefs.setString(keyArvanEndpoint, endpoint);
     await prefs.setString(keyArvanPublicBaseUrl, publicBaseUrl);
     await prefs.setString(keyArvanProfileId, profileId);
+    await prefs.setString(keyArvanApiKeyPanel, apiKeyPanel); // 🆕 اضافه شد
   }
 
   static Future<void> clearArvanConfig() async {
@@ -1614,9 +1627,9 @@ class SharedPrefManager {
     await prefs.remove(keyArvanEndpoint);
     await prefs.remove(keyArvanPublicBaseUrl);
     await prefs.remove(keyArvanProfileId);
+    await prefs.remove(keyArvanApiKeyPanel); // 🆕 اضافه شد
   }
 }
-
 
 enum TicketStatus {
   pending, // در انتظار بررسی
@@ -1794,10 +1807,10 @@ class AppwriteService {
 
   // تنظیم وضعیت تیکت
   static void setTicketState(
-      String profileId,
-      String requestedType,
-      String state,
-      ) {
+    String profileId,
+    String requestedType,
+    String state,
+  ) {
     final key = '$profileId:$requestedType';
     _ticketStates[key] = state;
     print('📌 Ticket state updated: $key -> $state');
@@ -1805,9 +1818,9 @@ class AppwriteService {
 
   // دریافت وضعیت تیکت از دیتابیس با جزئیات کامل
   static Future<Map<String, dynamic>?> getTicketStatus(
-      String profileId,
-      String requestedType,
-      ) async {
+    String profileId,
+    String requestedType,
+  ) async {
     try {
       final response = await databases.listDocuments(
         databaseId: databaseId,
@@ -2350,8 +2363,8 @@ class AppwriteService {
   // ۱۲. دریافت api_bucket و ذخیره در SharedPreferences
   // ============================================================
   static Future<Map<String, dynamic>?> loadAndSaveApiBucket(
-      String profileId,
-      ) async {
+    String profileId,
+  ) async {
     try {
       final apiBucket = await getApiBucketByProfileId(profileId);
 
@@ -2388,8 +2401,8 @@ class AppwriteService {
   // ۱۳. دریافت api_bucket از دیتابیس
   // ============================================================
   static Future<Map<String, dynamic>?> getApiBucketByProfileId(
-      String profileId,
-      ) async {
+    String profileId,
+  ) async {
     try {
       final response = await databases.listDocuments(
         databaseId: databaseId,
@@ -2408,6 +2421,7 @@ class AppwriteService {
           'endpoint': doc.data['endpoint'] ?? '',
           'profile_id': doc.data['profile_id'] ?? '',
           'publicUrl': doc.data['publicUrl'] ?? '',
+          'apikeypanel': doc.data['apikeypanel'] ?? '', // 🆕 اضافه شد
         };
       }
       return null;
@@ -2457,6 +2471,7 @@ class AppwriteService {
     required String endpoint,
     required String profileId,
     String? publicUrl,
+    String? apiKeyPanel, // 🆕 اضافه شد
   }) async {
     try {
       // ✅ استفاده از AppwriteService.userId به جای this.userId
@@ -2474,6 +2489,8 @@ class AppwriteService {
           'endpoint': endpoint,
           'profile_id': profileId,
           'publicUrl': publicUrl ?? '',
+          'apikeypanel': apiKeyPanel ?? '', // 🆕 اضافه شد
+
         },
       );
 
@@ -2487,6 +2504,7 @@ class AppwriteService {
         'endpoint': response.data['endpoint'] ?? '',
         'profile_id': response.data['profile_id'] ?? '',
         'publicUrl': response.data['publicUrl'] ?? '',
+        'apikeypanel': response.data['apiKeyPanel'] ?? '', // 🆕 اضافه شد
       };
     } catch (e) {
       print('❌ Error creating api_bucket: $e');
@@ -2509,6 +2527,7 @@ class AppwriteService {
     String? region,
     String? endpoint,
     String? publicUrl,
+    String? apiKeyPanel, // 🆕 اضافه شد
   }) async {
     try {
       final data = <String, dynamic>{};
@@ -2519,6 +2538,7 @@ class AppwriteService {
       if (region != null) data['region'] = region;
       if (endpoint != null) data['endpoint'] = endpoint;
       if (publicUrl != null) data['publicUrl'] = publicUrl;
+      if (apiKeyPanel != null) data['apikeypanel'] = apiKeyPanel; // 🆕 اضافه شد
 
       await databases.updateDocument(
         databaseId: databaseId,
@@ -2568,8 +2588,8 @@ class AppwriteService {
 
   // دریافت لیست دسته‌بندی‌ها با فیلتر type
   static Future<List<Map<String, dynamic>>> getCategoriesByType(
-      String type,
-      ) async {
+    String type,
+  ) async {
     try {
       final response = await databases.listDocuments(
         databaseId: databaseId,
@@ -2595,8 +2615,8 @@ class AppwriteService {
 
   // دریافت لیست لینک‌های کاربر با profile_id
   static Future<List<Map<String, dynamic>>> getProfileLinks(
-      String profileId,
-      ) async {
+    String profileId,
+  ) async {
     try {
       final response = await databases.listDocuments(
         databaseId: databaseId,
@@ -2715,8 +2735,8 @@ class AppwriteService {
 
   // دریافت لیست کارت‌های بانکی کاربر
   static Future<List<Map<String, dynamic>>> getBankCards(
-      String profileId,
-      ) async {
+    String profileId,
+  ) async {
     try {
       final response = await databases.listDocuments(
         databaseId: databaseId,
@@ -2828,8 +2848,8 @@ class AppwriteService {
 
   // دریافت ساعات کاری کاربر
   static Future<List<Map<String, dynamic>>> getWorkingHours(
-      String profileId,
-      ) async {
+    String profileId,
+  ) async {
     try {
       final response = await databases.listDocuments(
         databaseId: databaseId,
@@ -3247,13 +3267,13 @@ class AppwriteService {
             'user_fullname': doc.data['user_fullname']?.toString() ?? '',
             'user_phone': doc.data['user_phone']?.toString() ?? '',
             'appointment_date_only':
-            doc.data['appointment_date_only']?.toString() ?? '',
+                doc.data['appointment_date_only']?.toString() ?? '',
             'appointment_time_start':
-            doc.data['appointment_time_start']?.toString() ?? '',
+                doc.data['appointment_time_start']?.toString() ?? '',
             'appointment_time_end':
-            doc.data['appointment_time_end']?.toString() ?? '',
+                doc.data['appointment_time_end']?.toString() ?? '',
             'service_duration':
-            (doc.data['service_duration'] as num?)?.toInt() ?? 0,
+                (doc.data['service_duration'] as num?)?.toInt() ?? 0,
             'status': doc.data['status']?.toString() ?? 'registered',
             'createdAt': doc.data['\$createdAt']?.toString() ?? '',
             'updatedAt': doc.data['\$updatedAt']?.toString() ?? '',
@@ -3399,13 +3419,13 @@ class AppwriteService {
         'user_fullname': response.data['user_fullname']?.toString() ?? '',
         'user_phone': response.data['user_phone']?.toString() ?? '',
         'appointment_date_only':
-        response.data['appointment_date_only']?.toString() ?? '',
+            response.data['appointment_date_only']?.toString() ?? '',
         'appointment_time_start':
-        response.data['appointment_time_start']?.toString() ?? '',
+            response.data['appointment_time_start']?.toString() ?? '',
         'appointment_time_end':
-        response.data['appointment_time_end']?.toString() ?? '',
+            response.data['appointment_time_end']?.toString() ?? '',
         'service_duration':
-        (response.data['service_duration'] as num?)?.toInt() ?? 0,
+            (response.data['service_duration'] as num?)?.toInt() ?? 0,
         'status': response.data['status']?.toString() ?? 'registered',
         'createdAt': response.data['\$createdAt']?.toString() ?? '',
         'updatedAt': response.data['\$updatedAt']?.toString() ?? '',
@@ -3572,8 +3592,6 @@ class AppwriteService {
     }
   }
 }
-
-
 
 class ExpireDateHelper {
   static DateTime? parseShamsiToGregorian(String shamsiDate) {
@@ -4267,11 +4285,11 @@ class _ImagePickerWithUploadAppwriteState
 
       final bool isValidFormat =
           fileType.contains('jpeg') ||
-              fileType.contains('jpg') ||
-              fileType.contains('png') ||
-              fileName.endsWith('.jpg') ||
-              fileName.endsWith('.jpeg') ||
-              fileName.endsWith('.png');
+          fileType.contains('jpg') ||
+          fileType.contains('png') ||
+          fileName.endsWith('.jpg') ||
+          fileName.endsWith('.jpeg') ||
+          fileName.endsWith('.png');
 
       if (!isValidFormat) {
         if (mounted) {
@@ -4496,17 +4514,17 @@ class _ImagePickerWithUploadAppwriteState
             ),
             child: hasImage
                 ? ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                _currentImageUrl!,
-                width: widget.width,
-                height: widget.height,
-                fit: widget.fit ?? BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _buildPlaceholder();
-                },
-              ),
-            )
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      _currentImageUrl!,
+                      width: widget.width,
+                      height: widget.height,
+                      fit: widget.fit ?? BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return _buildPlaceholder();
+                      },
+                    ),
+                  )
                 : _buildPlaceholder(),
           ),
           if (_isUploading || _isDeleting)
@@ -4610,8 +4628,8 @@ class MyApp extends StatelessWidget {
       ),
       // ✅ بررسی وضعیت ورود و نمایش صفحه مناسب
       home:
-      SharedPrefManager
-          .isLoggedIn // ✅ استفاده از SharedPrefManager
+          SharedPrefManager
+              .isLoggedIn // ✅ استفاده از SharedPrefManager
           ? const MainScreen()
           : const AuthScreen(),
     );
@@ -4788,12 +4806,12 @@ class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
-  TextEditingController();
+      TextEditingController();
   final TextEditingController _pathUrlController = TextEditingController();
 
   final TextEditingController _loginPathUrlController = TextEditingController();
   final TextEditingController _loginPasswordController =
-  TextEditingController();
+      TextEditingController();
 
   @override
   void dispose() {
@@ -5207,20 +5225,20 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   child: _isLoading
                       ? const SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
+                          ),
+                        )
                       : Text(
-                    _isLoginMode ? 'ورود' : 'ثبت‌نام',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                          _isLoginMode ? 'ورود' : 'ثبت‌نام',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
 
                 const SizedBox(height: 16),
@@ -5250,8 +5268,6 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-
-
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -5279,7 +5295,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // متغیرهای استیت تیکت
   // ============================================================
   Map<String, String> _ticketStates =
-  {}; // type -> status: idle, pending, approved, rejected, active
+      {}; // type -> status: idle, pending, approved, rejected, active
   Map<String, bool> _ticketLoading = {}; // type -> isLoading
 
   @override
@@ -5604,7 +5620,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: const Text('ثبت مجدد درخواست'),
           content: const Text(
             'شما قبلاً برای این بخش درخواست ثبت کرده‌اید که رد شده است.\n'
-                'آیا می‌خواهید دوباره درخواست دهید؟',
+            'آیا می‌خواهید دوباره درخواست دهید؟',
           ),
           actions: [
             TextButton(
@@ -5641,7 +5657,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // ✅ به‌روزرسانی لیست تیکت‌ها
           setState(() {
             final index = _tickets.indexWhere(
-                  (t) => t['id'] == existingTicket['id'],
+              (t) => t['id'] == existingTicket['id'],
             );
             if (index != -1) {
               _tickets[index]['status'] = 'pending';
@@ -5706,7 +5722,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // ساخت متن تیکت
     final ticketMessage =
-    '''
+        '''
 درخواست فعال‌سازی ${typeLabels[requestedType] ?? requestedType}
 
 نام کامل: ${SharedPrefManager.userFullName}
@@ -5916,7 +5932,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final completer = Completer<String>();
 
       jsPromise.callMethod('then', [
-            (value) {
+        (value) {
           print('📝 مقدار: $value');
           if (value != null && value.toString().isNotEmpty) {
             completer.complete(value.toString());
@@ -5924,7 +5940,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             completer.completeError('QR Code شناسایی نشد');
           }
         },
-            (error) {
+        (error) {
           print('❌ خطا: $error');
           completer.completeError(error.toString());
         },
@@ -5954,22 +5970,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     html.window.navigator.clipboard
         ?.writeText(_qrData)
         .then((_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ اطلاعات QR کد کپی شد'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
-        ),
-      );
-    })
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ اطلاعات QR کد کپی شد'),
+              backgroundColor: Colors.green,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        })
         .catchError((e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ خطا در کپی: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('❌ خطا در کپی: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        });
   }
 
   // ============================================================
@@ -6056,38 +6072,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 child: _qrImageUrl.isNotEmpty
                     ? ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.network(
-                        _qrImageUrl,
-                        width: double.infinity,
-                        height: 90,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return _buildQRPlaceholder();
-                        },
-                      ),
-                      Positioned(
-                        bottom: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade700,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Typicons.camera,
-                            color: Colors.white,
-                            size: 10,
-                          ),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.network(
+                              _qrImageUrl,
+                              width: double.infinity,
+                              height: 90,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return _buildQRPlaceholder();
+                              },
+                            ),
+                            Positioned(
+                              bottom: 8,
+                              right: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade700,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Typicons.camera,
+                                  color: Colors.white,
+                                  size: 10,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                )
+                      )
                     : _buildQRPlaceholder(),
               ),
             ),
@@ -6340,7 +6356,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color:
-                      statusColors[status]?.withOpacity(0.2) ??
+                          statusColors[status]?.withOpacity(0.2) ??
                           Colors.grey.shade200,
                       width: status == 'pending' ? 2 : 1,
                     ),
@@ -6536,7 +6552,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           : isRejected
                           ? Colors.red.shade300
                           : typeColors[type]?.withOpacity(0.2) ??
-                          Colors.grey.shade200,
+                                Colors.grey.shade200,
                       width: isPending || isActive || isRejected ? 2 : 1,
                     ),
                   ),
@@ -6556,24 +6572,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       child: isLoading
                           ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.orange,
-                        ),
-                      )
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.orange,
+                              ),
+                            )
                           : Icon(
-                        typeIcons[type] ?? Typicons.info,
-                        size: 22,
-                        color: isPending
-                            ? Colors.orange
-                            : isActive
-                            ? Colors.green
-                            : isRejected
-                            ? Colors.red
-                            : typeColors[type],
-                      ),
+                              typeIcons[type] ?? Typicons.info,
+                              size: 22,
+                              color: isPending
+                                  ? Colors.orange
+                                  : isActive
+                                  ? Colors.green
+                                  : isRejected
+                                  ? Colors.red
+                                  : typeColors[type],
+                            ),
                     ),
                     title: Text(
                       typeLabels[type] ?? type,
@@ -6584,122 +6600,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     subtitle: isPending
                         ? const Text(
-                      '⏳ در انتظار تأیید ادمین',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.orange,
-                      ),
-                    )
+                            '⏳ در انتظار تأیید ادمین',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.orange,
+                            ),
+                          )
                         : isActive
                         ? const Text(
-                      '✅ فعال شده',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )
+                            '✅ فعال شده',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.green,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          )
                         : isRejected
                         ? const Text(
-                      '❌ رد شده - می‌توانید مجدد ثبت کنید',
-                      style: TextStyle(fontSize: 12, color: Colors.red),
-                    )
+                            '❌ رد شده - می‌توانید مجدد ثبت کنید',
+                            style: TextStyle(fontSize: 12, color: Colors.red),
+                          )
                         : const Text(
-                      'برای ثبت درخواست کلیک کنید',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
+                            'برای ثبت درخواست کلیک کنید',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
                     trailing: isPending
                         ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade100,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'در انتظار',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.orange,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    )
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade100,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text(
+                              'در انتظار',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.orange,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          )
                         : isActive
                         ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.green.shade100,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'فعال ✅',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    )
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade100,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text(
+                              'فعال ✅',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.green,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          )
                         : isRejected
                         ? ElevatedButton(
-                      onPressed: isLoading
-                          ? null
-                          : () => _createTicket(type),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red.shade600,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text(
-                        'ثبت مجدد',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    )
+                            onPressed: isLoading
+                                ? null
+                                : () => _createTicket(type),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red.shade600,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              'ثبت مجدد',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          )
                         : ElevatedButton(
-                      onPressed: isLoading
-                          ? null
-                          : () => _createTicket(type),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: typeColors[type],
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: isLoading
-                          ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                          : const Text(
-                        'ثبت درخواست',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
+                            onPressed: isLoading
+                                ? null
+                                : () => _createTicket(type),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: typeColors[type],
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 16,
+                                    width: 16,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text(
+                                    'ثبت درخواست',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                          ),
                   ),
                 );
               }),
@@ -6801,46 +6817,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 12),
 
                 // ✅ دکمه‌های عملیات
+                // در _DashboardScreenState، بخش Wrap دکمه‌ها رو به این شکل تغییر بده:
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   alignment: WrapAlignment.center,
                   children: [
+                    // ✅ دکمه جدید: مدیریت سئو پروفایل
                     ElevatedButton.icon(
                       onPressed: () {
-                        final mainScreen = context
-                            .findAncestorStateOfType<_MainScreenState>();
-                        if (mainScreen != null) {
-                          mainScreen.changeTab(1);
-                        }
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const SeoProfileScreen(),
+                          ),
+                        );
                       },
-                      icon: const Icon(Typicons.user, size: 18),
+                      icon: const Icon(Typicons.flow_parallel, size: 18),
                       label: const Text(
-                        'پروفایل',
+                        'سئو پروفایل',
                         style: TextStyle(fontSize: 12),
                       ),
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        final mainScreen = context
-                            .findAncestorStateOfType<_MainScreenState>();
-                        if (mainScreen != null) {
-                          mainScreen.changeTab(2);
-                        }
-                      },
-                      icon: const Icon(Typicons.link, size: 18),
-                      label: const Text(
-                        'لینک‌ها',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
+                        backgroundColor: Colors.indigo,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -6848,6 +6847,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     ),
+                    // ❌ دکمه پروفایل حذف شد
+                    // ❌ دکمه لینک‌ها حذف شد
                     if (hasDomain)
                       ElevatedButton.icon(
                         onPressed: () {
@@ -6874,6 +6875,79 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                   ],
                 ),
+                // Wrap(
+                //   spacing: 8,
+                //   runSpacing: 8,
+                //   alignment: WrapAlignment.center,
+                //   children: [
+                //     ElevatedButton.icon(
+                //       onPressed: () {
+                //         final mainScreen = context
+                //             .findAncestorStateOfType<_MainScreenState>();
+                //         if (mainScreen != null) {
+                //           mainScreen.changeTab(1);
+                //         }
+                //       },
+                //       icon: const Icon(Typicons.user, size: 18),
+                //       label: const Text(
+                //         'پروفایل',
+                //         style: TextStyle(fontSize: 12),
+                //       ),
+                //       style: ElevatedButton.styleFrom(
+                //         padding: const EdgeInsets.symmetric(
+                //           horizontal: 12,
+                //           vertical: 8,
+                //         ),
+                //       ),
+                //     ),
+                //     ElevatedButton.icon(
+                //       onPressed: () {
+                //         final mainScreen = context
+                //             .findAncestorStateOfType<_MainScreenState>();
+                //         if (mainScreen != null) {
+                //           mainScreen.changeTab(2);
+                //         }
+                //       },
+                //       icon: const Icon(Typicons.link, size: 18),
+                //       label: const Text(
+                //         'لینک‌ها',
+                //         style: TextStyle(fontSize: 12),
+                //       ),
+                //       style: ElevatedButton.styleFrom(
+                //         backgroundColor: Colors.green,
+                //         foregroundColor: Colors.white,
+                //         padding: const EdgeInsets.symmetric(
+                //           horizontal: 12,
+                //           vertical: 8,
+                //         ),
+                //       ),
+                //     ),
+                //     if (hasDomain)
+                //       ElevatedButton.icon(
+                //         onPressed: () {
+                //           Navigator.push(
+                //             context,
+                //             MaterialPageRoute(
+                //               builder: (context) => const ApiBucketScreen(),
+                //             ),
+                //           );
+                //         },
+                //         icon: const Icon(Typicons.cloud, size: 18),
+                //         label: const Text(
+                //           'Arvan',
+                //           style: TextStyle(fontSize: 12),
+                //         ),
+                //         style: ElevatedButton.styleFrom(
+                //           backgroundColor: Colors.orange,
+                //           foregroundColor: Colors.white,
+                //           padding: const EdgeInsets.symmetric(
+                //             horizontal: 12,
+                //             vertical: 8,
+                //           ),
+                //         ),
+                //       ),
+                //   ],
+                // ),
                 const SizedBox(height: 16),
                 Card(
                   elevation: 4,
@@ -6996,13 +7070,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-
-
-
-
-
-
-
 class LinksScreen extends StatefulWidget {
   const LinksScreen({super.key});
 
@@ -7013,6 +7080,7 @@ class LinksScreen extends StatefulWidget {
 class _LinksScreenState extends State<LinksScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+
   void _showCreateBankCardBottomSheet(Map<String, dynamic> bank) {
     final existingCount = _bankCards
         .where((card) => card['icon_url'] == bank['icon_url'])
@@ -7079,10 +7147,7 @@ class _LinksScreenState extends State<LinksScreen>
             ),
             pageTitle: Text(
               bank['name_fa'] ?? 'افزودن کارت بانکی',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             trailingNavBarWidget: IconButton(
               icon: const Icon(Icons.close, color: Colors.grey),
@@ -7097,20 +7162,21 @@ class _LinksScreenState extends State<LinksScreen>
                       bank: bank,
                       existingCount: existingCount,
                       initialFullname: SharedPrefManager.userFullName,
-                      onSave: ({
-                        required String cardNumber,
-                        required String shabaNumber,
-                        required String fullname,
-                      }) async {
-                        await _createBankCard(
-                          profileId: SharedPrefManager.userId,
-                          cardNumber: cardNumber,
-                          shabaNumber: shabaNumber,
-                          iconUrl: bank['icon_url'] ?? '',
-                          nameFa: bank['name_fa'] ?? '',
-                          fullname: fullname,
-                        );
-                      },
+                      onSave:
+                          ({
+                            required String cardNumber,
+                            required String shabaNumber,
+                            required String fullname,
+                          }) async {
+                            await _createBankCard(
+                              profileId: SharedPrefManager.userId,
+                              cardNumber: cardNumber,
+                              shabaNumber: shabaNumber,
+                              iconUrl: bank['icon_url'] ?? '',
+                              nameFa: bank['name_fa'] ?? '',
+                              fullname: fullname,
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -7121,6 +7187,7 @@ class _LinksScreenState extends State<LinksScreen>
       },
     );
   }
+
   void _showEditBankCardBottomSheet(Map<String, dynamic> card) {
     WoltModalSheet.show<void>(
       context: context,
@@ -7183,10 +7250,7 @@ class _LinksScreenState extends State<LinksScreen>
             ),
             pageTitle: Text(
               card['name_fa'] ?? 'ویرایش کارت بانکی',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             trailingNavBarWidget: IconButton(
               icon: const Icon(Icons.close, color: Colors.grey),
@@ -7199,18 +7263,19 @@ class _LinksScreenState extends State<LinksScreen>
                   sliver: SliverToBoxAdapter(
                     child: EditBankCardForm(
                       card: card,
-                      onSave: ({
-                        required String cardNumber,
-                        required String shabaNumber,
-                        required String fullname,
-                      }) async {
-                        await _updateBankCard(
-                          documentId: card['id'],
-                          cardNumber: cardNumber,
-                          shabaNumber: shabaNumber,
-                          fullname: fullname,
-                        );
-                      },
+                      onSave:
+                          ({
+                            required String cardNumber,
+                            required String shabaNumber,
+                            required String fullname,
+                          }) async {
+                            await _updateBankCard(
+                              documentId: card['id'],
+                              cardNumber: cardNumber,
+                              shabaNumber: shabaNumber,
+                              fullname: fullname,
+                            );
+                          },
                       onDelete: () async {
                         await _deleteBankCard(card['id']);
                       },
@@ -7224,13 +7289,14 @@ class _LinksScreenState extends State<LinksScreen>
       },
     );
   }
+
   void _showCreateLinkBottomSheet(Map<String, dynamic> category) {
     final existingCount = _userLinks
         .where(
           (link) =>
-      link['icon_url'] == category['icon_url'] &&
-          link['type'] == category['type'],
-    )
+              link['icon_url'] == category['icon_url'] &&
+              link['type'] == category['type'],
+        )
         .length;
 
     WoltModalSheet.show<void>(
@@ -7294,10 +7360,7 @@ class _LinksScreenState extends State<LinksScreen>
             ),
             pageTitle: const Text(
               'ایجاد لینک جدید',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             trailingNavBarWidget: IconButton(
               icon: const Icon(Icons.close, color: Colors.grey),
@@ -7311,21 +7374,23 @@ class _LinksScreenState extends State<LinksScreen>
                     child: CreateLinkForm(
                       category: category,
                       existingCount: existingCount,
-                      typeLabel: _typeLabels[category['type']] ?? category['type'],
+                      typeLabel:
+                          _typeLabels[category['type']] ?? category['type'],
                       checkArvanConfig: _checkArvanConfig,
-                      onSave: ({
-                        required String nameFa,
-                        required String linkUrl,
-                        required String iconUrl,
-                      }) async {
-                        await _createLink(
-                          profileId: SharedPrefManager.userId,
-                          iconUrl: iconUrl,
-                          nameFa: nameFa,
-                          linkUrl: linkUrl,
-                          type: category['type'] ?? '',
-                        );
-                      },
+                      onSave:
+                          ({
+                            required String nameFa,
+                            required String linkUrl,
+                            required String iconUrl,
+                          }) async {
+                            await _createLink(
+                              profileId: SharedPrefManager.userId,
+                              iconUrl: iconUrl,
+                              nameFa: nameFa,
+                              linkUrl: linkUrl,
+                              type: category['type'] ?? '',
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -7336,9 +7401,10 @@ class _LinksScreenState extends State<LinksScreen>
       },
     );
   }
+
   void _showEditLinkBottomSheet(Map<String, dynamic> link) {
     final defaultCustomIcon = _categories.firstWhere(
-          (cat) => cat['type'] == 'custom',
+      (cat) => cat['type'] == 'custom',
       orElse: () => {'icon_url': ''},
     );
 
@@ -7403,10 +7469,7 @@ class _LinksScreenState extends State<LinksScreen>
             ),
             pageTitle: const Text(
               'ویرایش لینک',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             trailingNavBarWidget: IconButton(
               icon: const Icon(Icons.close, color: Colors.grey),
@@ -7421,18 +7484,19 @@ class _LinksScreenState extends State<LinksScreen>
                       link: link,
                       defaultCustomIconUrl: defaultCustomIcon['icon_url'] ?? '',
                       checkArvanConfig: _checkArvanConfig,
-                      onSave: ({
-                        required String nameFa,
-                        required String linkUrl,
-                        required String iconUrl,
-                      }) async {
-                        await _updateLinkWithImage(
-                          documentId: link['id'],
-                          nameFa: nameFa,
-                          linkUrl: linkUrl,
-                          iconUrl: iconUrl,
-                        );
-                      },
+                      onSave:
+                          ({
+                            required String nameFa,
+                            required String linkUrl,
+                            required String iconUrl,
+                          }) async {
+                            await _updateLinkWithImage(
+                              documentId: link['id'],
+                              nameFa: nameFa,
+                              linkUrl: linkUrl,
+                              iconUrl: iconUrl,
+                            );
+                          },
                       onDelete: () async {
                         await _deleteLink(link['id']);
                       },
@@ -7446,9 +7510,10 @@ class _LinksScreenState extends State<LinksScreen>
       },
     );
   }
-// ============================================================
-// 📦 متدهای کمکی برای باتم‌شیت‌های ریسپانسیو
-// ============================================================
+
+  // ============================================================
+  // 📦 متدهای کمکی برای باتم‌شیت‌های ریسپانسیو
+  // ============================================================
   void _showSnackbar(String title, String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -7460,7 +7525,7 @@ class _LinksScreenState extends State<LinksScreen>
     );
   }
 
-// 1️⃣ _showAddLinkBottomSheet - لیست دسته‌بندی‌ها
+  // 1️⃣ _showAddLinkBottomSheet - لیست دسته‌بندی‌ها
   void _showAddLinkBottomSheet() {
     final Map<String, List<Map<String, dynamic>>> groupedCategories = {};
     for (final category in _categories) {
@@ -7515,10 +7580,7 @@ class _LinksScreenState extends State<LinksScreen>
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'افزودن لینک جدید',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -7537,13 +7599,16 @@ class _LinksScreenState extends State<LinksScreen>
                         const SizedBox(height: 8),
                         ..._types.where((t) => t != 'card').map((type) {
                           final categories = groupedCategories[type] ?? [];
-                          if (categories.isEmpty) return const SizedBox.shrink();
+                          if (categories.isEmpty)
+                            return const SizedBox.shrink();
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
                                 child: Row(
                                   children: [
                                     Icon(
@@ -7569,9 +7634,10 @@ class _LinksScreenState extends State<LinksScreen>
                                   final linkCount = _userLinks
                                       .where(
                                         (link) =>
-                                    link['icon_url'] == category['icon_url'] &&
-                                        link['type'] == category['type'],
-                                  )
+                                            link['icon_url'] ==
+                                                category['icon_url'] &&
+                                            link['type'] == category['type'],
+                                      )
                                       .length;
 
                                   return GestureDetector(
@@ -7591,15 +7657,17 @@ class _LinksScreenState extends State<LinksScreen>
                                         borderRadius: BorderRadius.circular(8),
                                         border: linkCount > 0
                                             ? Border.all(
-                                          color: Colors.blue.shade400,
-                                        )
+                                                color: Colors.blue.shade400,
+                                              )
                                             : null,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           ClipRRect(
-                                            borderRadius: BorderRadius.circular(4),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
                                             child: Image.network(
                                               category['icon_url'] ?? '',
                                               height: 24,
@@ -7607,17 +7675,18 @@ class _LinksScreenState extends State<LinksScreen>
                                               fit: BoxFit.cover,
                                               errorBuilder:
                                                   (context, error, stackTrace) {
-                                                return Container(
-                                                  height: 24,
-                                                  width: 24,
-                                                  color: Colors.blue.shade100,
-                                                  child: const Icon(
-                                                    Typicons.link,
-                                                    size: 16,
-                                                    color: Colors.blue,
-                                                  ),
-                                                );
-                                              },
+                                                    return Container(
+                                                      height: 24,
+                                                      width: 24,
+                                                      color:
+                                                          Colors.blue.shade100,
+                                                      child: const Icon(
+                                                        Typicons.link,
+                                                        size: 16,
+                                                        color: Colors.blue,
+                                                      ),
+                                                    );
+                                                  },
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -7636,13 +7705,15 @@ class _LinksScreenState extends State<LinksScreen>
                                           if (linkCount > 0) ...[
                                             const SizedBox(width: 4),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 4,
-                                                vertical: 1,
-                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 4,
+                                                    vertical: 1,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: Colors.blue.shade100,
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
                                               child: Text(
                                                 '$linkCount',
@@ -7677,401 +7748,401 @@ class _LinksScreenState extends State<LinksScreen>
     );
   }
 
-// // 2️⃣ _showCreateBankCardBottomSheet - فرم کارت بانکی
-//   void _showCreateBankCardBottomSheet(Map<String, dynamic> bank) {
-//     final TextEditingController cardNumberController = TextEditingController();
-//     final TextEditingController shabaController = TextEditingController();
-//     final TextEditingController fullnameController = TextEditingController(
-//       text: SharedPrefManager.userFullName,
-//     );
-//
-//     final existingCount = _bankCards
-//         .where((card) => card['icon_url'] == bank['icon_url'])
-//         .length;
-//
-//     WoltModalSheet.show<void>(
-//       context: context,
-//       modalTypeBuilder: (context) {
-//         final width = MediaQuery.sizeOf(context).width;
-//         if (width < 524) {
-//           return const WoltBottomSheetType().copyWith(
-//             showDragHandle: true,
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-//             ),
-//           );
-//         } else {
-//           return const WoltDialogType().copyWith(
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.all(Radius.circular(28)),
-//             ),
-//           );
-//         }
-//       },
-//       pageListBuilder: (modalSheetContext) {
-//         return [
-//           SliverWoltModalSheetPage(
-//             resizeToAvoidBottomInset: true,
-//             heroImage: Container(
-//               height: 80,
-//               decoration: BoxDecoration(
-//                 color: Colors.amber.shade50,
-//                 borderRadius: const BorderRadius.vertical(
-//                   top: Radius.circular(24),
-//                 ),
-//               ),
-//               child: Center(
-//                 child: ClipRRect(
-//                   borderRadius: BorderRadius.circular(12),
-//                   child: Image.network(
-//                     bank['icon_url'] ?? '',
-//                     height: 48,
-//                     width: 48,
-//                     fit: BoxFit.cover,
-//                     errorBuilder: (context, error, stackTrace) {
-//                       return Container(
-//                         height: 48,
-//                         width: 48,
-//                         color: Colors.amber.shade100,
-//                         child: const Icon(
-//                           Typicons.credit_card,
-//                           size: 30,
-//                           color: Colors.amber,
-//                         ),
-//                       );
-//                     },
-//                   ),
-//                 ),
-//               ),
-//             ),
-//             pageTitle: Text(
-//               bank['name_fa'] ?? 'افزودن کارت بانکی',
-//               style: const TextStyle(
-//                 fontSize: 22,
-//                 fontWeight: FontWeight.bold,
-//               ),
-//             ),
-//             trailingNavBarWidget: IconButton(
-//               icon: const Icon(Icons.close, color: Colors.grey),
-//               onPressed: () => Navigator.of(modalSheetContext).pop(),
-//             ),
-//             mainContentSliversBuilder: (context) {
-//               return [
-//                 SliverPadding(
-//                   padding: const EdgeInsets.symmetric(horizontal: 24),
-//                   sliver: SliverToBoxAdapter(
-//                     child: Column(
-//                       mainAxisSize: MainAxisSize.min,
-//                       crossAxisAlignment: CrossAxisAlignment.start,
-//                       children: [
-//                         const SizedBox(height: 8),
-//                         if (existingCount > 0)
-//                           Padding(
-//                             padding: const EdgeInsets.only(bottom: 8),
-//                             child: Center(
-//                               child: Text(
-//                                 'تعداد کارت‌های این بانک: $existingCount',
-//                                 style: TextStyle(
-//                                   fontSize: 12,
-//                                   color: Colors.grey.shade500,
-//                                 ),
-//                               ),
-//                             ),
-//                           ),
-//                         TextField(
-//                           controller: cardNumberController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'شماره کارت',
-//                             prefixIcon: Icon(
-//                               Typicons.credit_card,
-//                               color: Colors.amber,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                             hintText: 'مثال: 6104-3386-8921-2872',
-//                           ),
-//                           keyboardType: TextInputType.number,
-//                         ),
-//                         const SizedBox(height: 12),
-//                         TextField(
-//                           controller: shabaController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'شماره شبا',
-//                             prefixIcon: Icon(
-//                               Typicons.vcard,
-//                               color: Colors.amber,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                             hintText: 'مثال: IR160120010000005060632627',
-//                           ),
-//                         ),
-//                         const SizedBox(height: 12),
-//                         TextField(
-//                           controller: fullnameController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'نام کامل',
-//                             prefixIcon: Icon(
-//                               Typicons.user,
-//                               color: Colors.amber,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                             hintText: 'مثال: میلاد حیدرلو',
-//                           ),
-//                         ),
-//                         const SizedBox(height: 16),
-//                         SizedBox(
-//                           width: double.infinity,
-//                           height: 56,
-//                           child: ElevatedButton(
-//                             onPressed: () async {
-//                               final cardNumber = cardNumberController.text.trim();
-//                               final shaba = shabaController.text.trim();
-//                               final fullname = fullnameController.text.trim();
-//
-//                               if (cardNumber.isEmpty) {
-//                                 _showSnackbar('خطا', 'لطفاً شماره کارت را وارد کنید', isError: true);
-//                                 return;
-//                               }
-//                               if (shaba.isEmpty) {
-//                                 _showSnackbar('خطا', 'لطفاً شماره شبا را وارد کنید', isError: true);
-//                                 return;
-//                               }
-//                               if (fullname.isEmpty) {
-//                                 _showSnackbar('خطا', 'لطفاً نام کامل را وارد کنید', isError: true);
-//                                 return;
-//                               }
-//
-//                               Navigator.of(modalSheetContext).pop();
-//                               await _createBankCard(
-//                                 profileId: SharedPrefManager.userId,
-//                                 cardNumber: cardNumber,
-//                                 shabaNumber: shaba,
-//                                 iconUrl: bank['icon_url'] ?? '',
-//                                 nameFa: bank['name_fa'] ?? '',
-//                                 fullname: fullname,
-//                               );
-//                             },
-//                             style: ElevatedButton.styleFrom(
-//                               backgroundColor: Colors.amber,
-//                               foregroundColor: Colors.white,
-//                               shape: RoundedRectangleBorder(
-//                                 borderRadius: BorderRadius.circular(12),
-//                               ),
-//                             ),
-//                             child: const Text(
-//                               'افزودن کارت',
-//                               style: TextStyle(fontSize: 16),
-//                             ),
-//                           ),
-//                         ),
-//                         const SizedBox(height: 24),
-//                       ],
-//                     ),
-//                   ),
-//                 ),
-//               ];
-//             },
-//           ),
-//         ];
-//       },
-//     );
-//   }
-//
-// // 3️⃣ _showEditBankCardBottomSheet - ویرایش کارت بانکی
-//   void _showEditBankCardBottomSheet(Map<String, dynamic> card) {
-//     final TextEditingController cardNumberController = TextEditingController(
-//       text: card['card_number'] ?? '',
-//     );
-//     final TextEditingController shabaController = TextEditingController(
-//       text: card['shaba_number'] ?? '',
-//     );
-//     final TextEditingController fullnameController = TextEditingController(
-//       text: card['fullname'] ?? '',
-//     );
-//
-//     WoltModalSheet.show<void>(
-//       context: context,
-//       modalTypeBuilder: (context) {
-//         final width = MediaQuery.sizeOf(context).width;
-//         if (width < 524) {
-//           return const WoltBottomSheetType().copyWith(
-//             showDragHandle: true,
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-//             ),
-//           );
-//         } else {
-//           return const WoltDialogType().copyWith(
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.all(Radius.circular(28)),
-//             ),
-//           );
-//         }
-//       },
-//       pageListBuilder: (modalSheetContext) {
-//         return [
-//           SliverWoltModalSheetPage(
-//             resizeToAvoidBottomInset: true,
-//             heroImage: Container(
-//               height: 80,
-//               decoration: BoxDecoration(
-//                 color: Colors.amber.shade50,
-//                 borderRadius: const BorderRadius.vertical(
-//                   top: Radius.circular(24),
-//                 ),
-//               ),
-//               child: Center(
-//                 child: ClipRRect(
-//                   borderRadius: BorderRadius.circular(12),
-//                   child: Image.network(
-//                     card['icon_url'] ?? '',
-//                     height: 48,
-//                     width: 48,
-//                     fit: BoxFit.cover,
-//                     errorBuilder: (context, error, stackTrace) {
-//                       return Container(
-//                         height: 48,
-//                         width: 48,
-//                         color: Colors.amber.shade100,
-//                         child: const Icon(
-//                           Typicons.credit_card,
-//                           size: 30,
-//                           color: Colors.amber,
-//                         ),
-//                       );
-//                     },
-//                   ),
-//                 ),
-//               ),
-//             ),
-//             pageTitle: Text(
-//               card['name_fa'] ?? 'ویرایش کارت بانکی',
-//               style: const TextStyle(
-//                 fontSize: 22,
-//                 fontWeight: FontWeight.bold,
-//               ),
-//             ),
-//             trailingNavBarWidget: IconButton(
-//               icon: const Icon(Icons.close, color: Colors.grey),
-//               onPressed: () => Navigator.of(modalSheetContext).pop(),
-//             ),
-//             mainContentSliversBuilder: (context) {
-//               return [
-//                 SliverPadding(
-//                   padding: const EdgeInsets.symmetric(horizontal: 24),
-//                   sliver: SliverToBoxAdapter(
-//                     child: Column(
-//                       mainAxisSize: MainAxisSize.min,
-//                       crossAxisAlignment: CrossAxisAlignment.start,
-//                       children: [
-//                         const SizedBox(height: 8),
-//                         TextField(
-//                           controller: cardNumberController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'شماره کارت',
-//                             prefixIcon: Icon(
-//                               Typicons.credit_card,
-//                               color: Colors.amber,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                           ),
-//                           keyboardType: TextInputType.number,
-//                         ),
-//                         const SizedBox(height: 12),
-//                         TextField(
-//                           controller: shabaController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'شماره شبا',
-//                             prefixIcon: Icon(
-//                               Typicons.vcard,
-//                               color: Colors.amber,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                           ),
-//                         ),
-//                         const SizedBox(height: 12),
-//                         TextField(
-//                           controller: fullnameController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'نام کامل',
-//                             prefixIcon: Icon(
-//                               Typicons.user,
-//                               color: Colors.amber,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                           ),
-//                         ),
-//                         const SizedBox(height: 16),
-//                         Row(
-//                           children: [
-//                             Expanded(
-//                               child: ElevatedButton(
-//                                 onPressed: () async {
-//                                   final cardNumber = cardNumberController.text.trim();
-//                                   final shaba = shabaController.text.trim();
-//                                   final fullname = fullnameController.text.trim();
-//
-//                                   if (cardNumber.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً شماره کارت را وارد کنید', isError: true);
-//                                     return;
-//                                   }
-//
-//                                   Navigator.of(modalSheetContext).pop();
-//                                   await _updateBankCard(
-//                                     documentId: card['id'],
-//                                     cardNumber: cardNumber,
-//                                     shabaNumber: shaba,
-//                                     fullname: fullname,
-//                                   );
-//                                 },
-//                                 style: ElevatedButton.styleFrom(
-//                                   shape: RoundedRectangleBorder(
-//                                     borderRadius: BorderRadius.circular(12),
-//                                   ),
-//                                 ),
-//                                 child: const Text('ذخیره تغییرات'),
-//                               ),
-//                             ),
-//                             const SizedBox(width: 12),
-//                             Expanded(
-//                               child: ElevatedButton(
-//                                 onPressed: () async {
-//                                   Navigator.of(modalSheetContext).pop();
-//                                   await _deleteBankCard(card['id']);
-//                                 },
-//                                 style: ElevatedButton.styleFrom(
-//                                   backgroundColor: Colors.red,
-//                                   foregroundColor: Colors.white,
-//                                   shape: RoundedRectangleBorder(
-//                                     borderRadius: BorderRadius.circular(12),
-//                                   ),
-//                                 ),
-//                                 child: const Text('حذف'),
-//                               ),
-//                             ),
-//                           ],
-//                         ),
-//                         const SizedBox(height: 24),
-//                       ],
-//                     ),
-//                   ),
-//                 ),
-//               ];
-//             },
-//           ),
-//         ];
-//       },
-//     );
-//   }
+  // // 2️⃣ _showCreateBankCardBottomSheet - فرم کارت بانکی
+  //   void _showCreateBankCardBottomSheet(Map<String, dynamic> bank) {
+  //     final TextEditingController cardNumberController = TextEditingController();
+  //     final TextEditingController shabaController = TextEditingController();
+  //     final TextEditingController fullnameController = TextEditingController(
+  //       text: SharedPrefManager.userFullName,
+  //     );
+  //
+  //     final existingCount = _bankCards
+  //         .where((card) => card['icon_url'] == bank['icon_url'])
+  //         .length;
+  //
+  //     WoltModalSheet.show<void>(
+  //       context: context,
+  //       modalTypeBuilder: (context) {
+  //         final width = MediaQuery.sizeOf(context).width;
+  //         if (width < 524) {
+  //           return const WoltBottomSheetType().copyWith(
+  //             showDragHandle: true,
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  //             ),
+  //           );
+  //         } else {
+  //           return const WoltDialogType().copyWith(
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.all(Radius.circular(28)),
+  //             ),
+  //           );
+  //         }
+  //       },
+  //       pageListBuilder: (modalSheetContext) {
+  //         return [
+  //           SliverWoltModalSheetPage(
+  //             resizeToAvoidBottomInset: true,
+  //             heroImage: Container(
+  //               height: 80,
+  //               decoration: BoxDecoration(
+  //                 color: Colors.amber.shade50,
+  //                 borderRadius: const BorderRadius.vertical(
+  //                   top: Radius.circular(24),
+  //                 ),
+  //               ),
+  //               child: Center(
+  //                 child: ClipRRect(
+  //                   borderRadius: BorderRadius.circular(12),
+  //                   child: Image.network(
+  //                     bank['icon_url'] ?? '',
+  //                     height: 48,
+  //                     width: 48,
+  //                     fit: BoxFit.cover,
+  //                     errorBuilder: (context, error, stackTrace) {
+  //                       return Container(
+  //                         height: 48,
+  //                         width: 48,
+  //                         color: Colors.amber.shade100,
+  //                         child: const Icon(
+  //                           Typicons.credit_card,
+  //                           size: 30,
+  //                           color: Colors.amber,
+  //                         ),
+  //                       );
+  //                     },
+  //                   ),
+  //                 ),
+  //               ),
+  //             ),
+  //             pageTitle: Text(
+  //               bank['name_fa'] ?? 'افزودن کارت بانکی',
+  //               style: const TextStyle(
+  //                 fontSize: 22,
+  //                 fontWeight: FontWeight.bold,
+  //               ),
+  //             ),
+  //             trailingNavBarWidget: IconButton(
+  //               icon: const Icon(Icons.close, color: Colors.grey),
+  //               onPressed: () => Navigator.of(modalSheetContext).pop(),
+  //             ),
+  //             mainContentSliversBuilder: (context) {
+  //               return [
+  //                 SliverPadding(
+  //                   padding: const EdgeInsets.symmetric(horizontal: 24),
+  //                   sliver: SliverToBoxAdapter(
+  //                     child: Column(
+  //                       mainAxisSize: MainAxisSize.min,
+  //                       crossAxisAlignment: CrossAxisAlignment.start,
+  //                       children: [
+  //                         const SizedBox(height: 8),
+  //                         if (existingCount > 0)
+  //                           Padding(
+  //                             padding: const EdgeInsets.only(bottom: 8),
+  //                             child: Center(
+  //                               child: Text(
+  //                                 'تعداد کارت‌های این بانک: $existingCount',
+  //                                 style: TextStyle(
+  //                                   fontSize: 12,
+  //                                   color: Colors.grey.shade500,
+  //                                 ),
+  //                               ),
+  //                             ),
+  //                           ),
+  //                         TextField(
+  //                           controller: cardNumberController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'شماره کارت',
+  //                             prefixIcon: Icon(
+  //                               Typicons.credit_card,
+  //                               color: Colors.amber,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                             hintText: 'مثال: 6104-3386-8921-2872',
+  //                           ),
+  //                           keyboardType: TextInputType.number,
+  //                         ),
+  //                         const SizedBox(height: 12),
+  //                         TextField(
+  //                           controller: shabaController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'شماره شبا',
+  //                             prefixIcon: Icon(
+  //                               Typicons.vcard,
+  //                               color: Colors.amber,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                             hintText: 'مثال: IR160120010000005060632627',
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 12),
+  //                         TextField(
+  //                           controller: fullnameController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'نام کامل',
+  //                             prefixIcon: Icon(
+  //                               Typicons.user,
+  //                               color: Colors.amber,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                             hintText: 'مثال: میلاد حیدرلو',
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 16),
+  //                         SizedBox(
+  //                           width: double.infinity,
+  //                           height: 56,
+  //                           child: ElevatedButton(
+  //                             onPressed: () async {
+  //                               final cardNumber = cardNumberController.text.trim();
+  //                               final shaba = shabaController.text.trim();
+  //                               final fullname = fullnameController.text.trim();
+  //
+  //                               if (cardNumber.isEmpty) {
+  //                                 _showSnackbar('خطا', 'لطفاً شماره کارت را وارد کنید', isError: true);
+  //                                 return;
+  //                               }
+  //                               if (shaba.isEmpty) {
+  //                                 _showSnackbar('خطا', 'لطفاً شماره شبا را وارد کنید', isError: true);
+  //                                 return;
+  //                               }
+  //                               if (fullname.isEmpty) {
+  //                                 _showSnackbar('خطا', 'لطفاً نام کامل را وارد کنید', isError: true);
+  //                                 return;
+  //                               }
+  //
+  //                               Navigator.of(modalSheetContext).pop();
+  //                               await _createBankCard(
+  //                                 profileId: SharedPrefManager.userId,
+  //                                 cardNumber: cardNumber,
+  //                                 shabaNumber: shaba,
+  //                                 iconUrl: bank['icon_url'] ?? '',
+  //                                 nameFa: bank['name_fa'] ?? '',
+  //                                 fullname: fullname,
+  //                               );
+  //                             },
+  //                             style: ElevatedButton.styleFrom(
+  //                               backgroundColor: Colors.amber,
+  //                               foregroundColor: Colors.white,
+  //                               shape: RoundedRectangleBorder(
+  //                                 borderRadius: BorderRadius.circular(12),
+  //                               ),
+  //                             ),
+  //                             child: const Text(
+  //                               'افزودن کارت',
+  //                               style: TextStyle(fontSize: 16),
+  //                             ),
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 24),
+  //                       ],
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ];
+  //             },
+  //           ),
+  //         ];
+  //       },
+  //     );
+  //   }
+  //
+  // // 3️⃣ _showEditBankCardBottomSheet - ویرایش کارت بانکی
+  //   void _showEditBankCardBottomSheet(Map<String, dynamic> card) {
+  //     final TextEditingController cardNumberController = TextEditingController(
+  //       text: card['card_number'] ?? '',
+  //     );
+  //     final TextEditingController shabaController = TextEditingController(
+  //       text: card['shaba_number'] ?? '',
+  //     );
+  //     final TextEditingController fullnameController = TextEditingController(
+  //       text: card['fullname'] ?? '',
+  //     );
+  //
+  //     WoltModalSheet.show<void>(
+  //       context: context,
+  //       modalTypeBuilder: (context) {
+  //         final width = MediaQuery.sizeOf(context).width;
+  //         if (width < 524) {
+  //           return const WoltBottomSheetType().copyWith(
+  //             showDragHandle: true,
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  //             ),
+  //           );
+  //         } else {
+  //           return const WoltDialogType().copyWith(
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.all(Radius.circular(28)),
+  //             ),
+  //           );
+  //         }
+  //       },
+  //       pageListBuilder: (modalSheetContext) {
+  //         return [
+  //           SliverWoltModalSheetPage(
+  //             resizeToAvoidBottomInset: true,
+  //             heroImage: Container(
+  //               height: 80,
+  //               decoration: BoxDecoration(
+  //                 color: Colors.amber.shade50,
+  //                 borderRadius: const BorderRadius.vertical(
+  //                   top: Radius.circular(24),
+  //                 ),
+  //               ),
+  //               child: Center(
+  //                 child: ClipRRect(
+  //                   borderRadius: BorderRadius.circular(12),
+  //                   child: Image.network(
+  //                     card['icon_url'] ?? '',
+  //                     height: 48,
+  //                     width: 48,
+  //                     fit: BoxFit.cover,
+  //                     errorBuilder: (context, error, stackTrace) {
+  //                       return Container(
+  //                         height: 48,
+  //                         width: 48,
+  //                         color: Colors.amber.shade100,
+  //                         child: const Icon(
+  //                           Typicons.credit_card,
+  //                           size: 30,
+  //                           color: Colors.amber,
+  //                         ),
+  //                       );
+  //                     },
+  //                   ),
+  //                 ),
+  //               ),
+  //             ),
+  //             pageTitle: Text(
+  //               card['name_fa'] ?? 'ویرایش کارت بانکی',
+  //               style: const TextStyle(
+  //                 fontSize: 22,
+  //                 fontWeight: FontWeight.bold,
+  //               ),
+  //             ),
+  //             trailingNavBarWidget: IconButton(
+  //               icon: const Icon(Icons.close, color: Colors.grey),
+  //               onPressed: () => Navigator.of(modalSheetContext).pop(),
+  //             ),
+  //             mainContentSliversBuilder: (context) {
+  //               return [
+  //                 SliverPadding(
+  //                   padding: const EdgeInsets.symmetric(horizontal: 24),
+  //                   sliver: SliverToBoxAdapter(
+  //                     child: Column(
+  //                       mainAxisSize: MainAxisSize.min,
+  //                       crossAxisAlignment: CrossAxisAlignment.start,
+  //                       children: [
+  //                         const SizedBox(height: 8),
+  //                         TextField(
+  //                           controller: cardNumberController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'شماره کارت',
+  //                             prefixIcon: Icon(
+  //                               Typicons.credit_card,
+  //                               color: Colors.amber,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                           ),
+  //                           keyboardType: TextInputType.number,
+  //                         ),
+  //                         const SizedBox(height: 12),
+  //                         TextField(
+  //                           controller: shabaController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'شماره شبا',
+  //                             prefixIcon: Icon(
+  //                               Typicons.vcard,
+  //                               color: Colors.amber,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 12),
+  //                         TextField(
+  //                           controller: fullnameController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'نام کامل',
+  //                             prefixIcon: Icon(
+  //                               Typicons.user,
+  //                               color: Colors.amber,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 16),
+  //                         Row(
+  //                           children: [
+  //                             Expanded(
+  //                               child: ElevatedButton(
+  //                                 onPressed: () async {
+  //                                   final cardNumber = cardNumberController.text.trim();
+  //                                   final shaba = shabaController.text.trim();
+  //                                   final fullname = fullnameController.text.trim();
+  //
+  //                                   if (cardNumber.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً شماره کارت را وارد کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //
+  //                                   Navigator.of(modalSheetContext).pop();
+  //                                   await _updateBankCard(
+  //                                     documentId: card['id'],
+  //                                     cardNumber: cardNumber,
+  //                                     shabaNumber: shaba,
+  //                                     fullname: fullname,
+  //                                   );
+  //                                 },
+  //                                 style: ElevatedButton.styleFrom(
+  //                                   shape: RoundedRectangleBorder(
+  //                                     borderRadius: BorderRadius.circular(12),
+  //                                   ),
+  //                                 ),
+  //                                 child: const Text('ذخیره تغییرات'),
+  //                               ),
+  //                             ),
+  //                             const SizedBox(width: 12),
+  //                             Expanded(
+  //                               child: ElevatedButton(
+  //                                 onPressed: () async {
+  //                                   Navigator.of(modalSheetContext).pop();
+  //                                   await _deleteBankCard(card['id']);
+  //                                 },
+  //                                 style: ElevatedButton.styleFrom(
+  //                                   backgroundColor: Colors.red,
+  //                                   foregroundColor: Colors.white,
+  //                                   shape: RoundedRectangleBorder(
+  //                                     borderRadius: BorderRadius.circular(12),
+  //                                   ),
+  //                                 ),
+  //                                 child: const Text('حذف'),
+  //                               ),
+  //                             ),
+  //                           ],
+  //                         ),
+  //                         const SizedBox(height: 24),
+  //                       ],
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ];
+  //             },
+  //           ),
+  //         ];
+  //       },
+  //     );
+  //   }
 
-// 4️⃣ _showAddBankCardBottomSheet - لیست بانک‌ها
+  // 4️⃣ _showAddBankCardBottomSheet - لیست بانک‌ها
   void _showAddBankCardBottomSheet() {
     if (_bankCategories.isEmpty) {
       _showSnackbar('⚠️', 'هیچ بانکی برای انتخاب وجود ندارد', isError: true);
@@ -8114,17 +8185,18 @@ class _LinksScreenState extends State<LinksScreen>
                 ),
               ),
               child: const Center(
-                child: Icon(Typicons.credit_card, size: 48, color: Colors.amber),
+                child: Icon(
+                  Typicons.credit_card,
+                  size: 48,
+                  color: Colors.amber,
+                ),
               ),
             ),
             pageTitle: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'انتخاب بانک',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -8153,29 +8225,33 @@ class _LinksScreenState extends State<LinksScreen>
                         ),
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            int crossAxisCount = (constraints.maxWidth / 80).floor();
+                            int crossAxisCount = (constraints.maxWidth / 80)
+                                .floor();
                             if (crossAxisCount < 2) crossAxisCount = 2;
                             if (crossAxisCount > 5) crossAxisCount = 5;
 
                             return GridView.builder(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: crossAxisCount,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: 0.75,
-                              ),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: crossAxisCount,
+                                    crossAxisSpacing: 8,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.75,
+                                  ),
                               itemCount: _bankCategories.length,
                               itemBuilder: (context, index) {
                                 final bank = _bankCategories[index];
                                 final isAdded = _bankCards.any(
-                                      (card) => card['icon_url'] == bank['icon_url'],
+                                  (card) =>
+                                      card['icon_url'] == bank['icon_url'],
                                 );
                                 final linkCount = _bankCards
                                     .where(
-                                      (card) => card['icon_url'] == bank['icon_url'],
-                                )
+                                      (card) =>
+                                          card['icon_url'] == bank['icon_url'],
+                                    )
                                     .length;
 
                                 return GestureDetector(
@@ -8194,16 +8270,18 @@ class _LinksScreenState extends State<LinksScreen>
                                           shape: BoxShape.circle,
                                           border: isAdded
                                               ? Border.all(
-                                            color: Colors.green,
-                                            width: 3,
-                                          )
+                                                  color: Colors.green,
+                                                  width: 3,
+                                                )
                                               : Border.all(
-                                            color: Colors.grey.shade300,
-                                            width: 2,
-                                          ),
+                                                  color: Colors.grey.shade300,
+                                                  width: 2,
+                                                ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.grey.withOpacity(0.2),
+                                              color: Colors.grey.withOpacity(
+                                                0.2,
+                                              ),
                                               spreadRadius: 2,
                                               blurRadius: 8,
                                               offset: const Offset(0, 2),
@@ -8216,18 +8294,20 @@ class _LinksScreenState extends State<LinksScreen>
                                             height: 60,
                                             width: 60,
                                             fit: BoxFit.cover,
-                                            errorBuilder: (context, error, stackTrace) {
-                                              return Container(
-                                                height: 60,
-                                                width: 60,
-                                                color: Colors.amber.shade100,
-                                                child: const Icon(
-                                                  Typicons.credit_card,
-                                                  size: 30,
-                                                  color: Colors.amber,
-                                                ),
-                                              );
-                                            },
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
+                                                  return Container(
+                                                    height: 60,
+                                                    width: 60,
+                                                    color:
+                                                        Colors.amber.shade100,
+                                                    child: const Icon(
+                                                      Typicons.credit_card,
+                                                      size: 30,
+                                                      color: Colors.amber,
+                                                    ),
+                                                  );
+                                                },
                                           ),
                                         ),
                                       ),
@@ -8236,7 +8316,9 @@ class _LinksScreenState extends State<LinksScreen>
                                         bank['name_fa'] ?? '',
                                         style: TextStyle(
                                           fontSize: 10,
-                                          fontWeight: isAdded ? FontWeight.bold : FontWeight.normal,
+                                          fontWeight: isAdded
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
                                           color: isAdded
                                               ? Colors.green.shade700
                                               : Colors.grey.shade800,
@@ -8254,7 +8336,9 @@ class _LinksScreenState extends State<LinksScreen>
                                           ),
                                           decoration: BoxDecoration(
                                             color: Colors.green.shade100,
-                                            borderRadius: BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: Text(
                                             '$linkCount',
@@ -8286,793 +8370,793 @@ class _LinksScreenState extends State<LinksScreen>
     );
   }
 
-//   void _showCreateLinkBottomSheet(Map<String, dynamic> category) {
-//     final TextEditingController nameController = TextEditingController(
-//       text: category['name_fa'] ?? '',
-//     );
-//     final TextEditingController linkController = TextEditingController();
-//
-//     String uploadedImageUrl = '';
-//     bool useCustomImage = false;
-//     final bool isCustom = category['type'] == 'custom';
-//     bool hasArvanConfig = false;
-//
-//     _checkArvanConfig().then((value) {
-//       hasArvanConfig = value;
-//     });
-//
-//     final existingCount = _userLinks
-//         .where(
-//           (link) =>
-//       link['icon_url'] == category['icon_url'] &&
-//           link['type'] == category['type'],
-//     )
-//         .length;
-//
-//     if (existingCount > 0) {
-//       nameController.text = '${category['name_fa']} ${existingCount + 1}';
-//     }
-//
-//     WoltModalSheet.show<void>(
-//       context: context,
-//       modalTypeBuilder: (context) {
-//         final width = MediaQuery.sizeOf(context).width;
-//         if (width < 524) {
-//           return const WoltBottomSheetType().copyWith(
-//             showDragHandle: true,
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-//             ),
-//           );
-//         } else {
-//           return const WoltDialogType().copyWith(
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.all(Radius.circular(28)),
-//             ),
-//           );
-//         }
-//       },
-//       pageListBuilder: (modalSheetContext) {
-//         return [
-//           SliverWoltModalSheetPage(
-//             resizeToAvoidBottomInset: true,
-//             heroImage: Container(
-//               height: 80,
-//               decoration: BoxDecoration(
-//                 color: Colors.blue.shade50,
-//                 borderRadius: const BorderRadius.vertical(
-//                   top: Radius.circular(24),
-//                 ),
-//               ),
-//               child: Center(
-//                 child: ClipRRect(
-//                   borderRadius: BorderRadius.circular(12),
-//                   child: Image.network(
-//                     useCustomImage && uploadedImageUrl.isNotEmpty
-//                         ? uploadedImageUrl
-//                         : (category['icon_url'] ?? ''),
-//                     height: 48,
-//                     width: 48,
-//                     fit: BoxFit.cover,
-//                     errorBuilder: (context, error, stackTrace) {
-//                       return Container(
-//                         height: 48,
-//                         width: 48,
-//                         color: Colors.blue.shade100,
-//                         child: const Icon(
-//                           Typicons.link,
-//                           size: 30,
-//                           color: Colors.blue,
-//                         ),
-//                       );
-//                     },
-//                   ),
-//                 ),
-//               ),
-//             ),
-//             pageTitle: const Text(
-//               'ایجاد لینک جدید',
-//               style: TextStyle(
-//                 fontSize: 22,
-//                 fontWeight: FontWeight.bold,
-//               ),
-//             ),
-//             trailingNavBarWidget: IconButton(
-//               icon: const Icon(Icons.close, color: Colors.grey),
-//               onPressed: () => Navigator.of(modalSheetContext).pop(),
-//             ),
-//             mainContentSliversBuilder: (context) {
-//               return [
-//                 SliverPadding(
-//                   padding: const EdgeInsets.symmetric(horizontal: 24),
-//                   sliver: SliverToBoxAdapter(
-//                     child: StatefulBuilder(
-//                       builder: (context, setState) {
-//                         // ✅ اینجا StatefulBuilder
-//                         return Column(
-//                           mainAxisSize: MainAxisSize.min,
-//                           crossAxisAlignment: CrossAxisAlignment.start,
-//                           children: [
-//                             const SizedBox(height: 8),
-//                             Container(
-//                               padding: const EdgeInsets.all(8),
-//                               decoration: BoxDecoration(
-//                                 color: Colors.blue.shade50,
-//                                 borderRadius: BorderRadius.circular(8),
-//                               ),
-//                               child: Row(
-//                                 children: [
-//                                   const Icon(
-//                                     Typicons.info,
-//                                     size: 16,
-//                                     color: Colors.blue,
-//                                   ),
-//                                   const SizedBox(width: 8),
-//                                   Text(
-//                                     'تعداد لینک‌های ساخته شده: $existingCount',
-//                                     style: const TextStyle(
-//                                       fontSize: 12,
-//                                       color: Colors.blue,
-//                                     ),
-//                                   ),
-//                                 ],
-//                               ),
-//                             ),
-//                             const SizedBox(height: 12),
-//                             if (isCustom) ...[
-//                               Container(
-//                                 padding: const EdgeInsets.all(12),
-//                                 decoration: BoxDecoration(
-//                                   color: hasArvanConfig
-//                                       ? Colors.blue.shade50
-//                                       : Colors.grey.shade100,
-//                                   borderRadius: BorderRadius.circular(8),
-//                                   border: Border.all(
-//                                     color: hasArvanConfig
-//                                         ? Colors.blue.shade200
-//                                         : Colors.grey.shade300,
-//                                   ),
-//                                 ),
-//                                 child: Column(
-//                                   crossAxisAlignment: CrossAxisAlignment.start,
-//                                   children: [
-//                                     Row(
-//                                       children: [
-//                                         Icon(
-//                                           hasArvanConfig
-//                                               ? (useCustomImage
-//                                               ? Typicons.check_outline
-//                                               : Typicons.cancel_circled)
-//                                               : Typicons.warning,
-//                                           color: hasArvanConfig
-//                                               ? (useCustomImage
-//                                               ? Colors.green
-//                                               : Colors.grey)
-//                                               : Colors.orange,
-//                                         ),
-//                                         const SizedBox(width: 8),
-//                                         Expanded(
-//                                           child: Text(
-//                                             hasArvanConfig
-//                                                 ? 'آپلود عکس شخصی روی Arvan Cloud'
-//                                                 : '⚠️ تنظیمات Arvan یافت نشد',
-//                                             style: TextStyle(
-//                                               fontSize: 14,
-//                                               fontWeight: hasArvanConfig
-//                                                   ? (useCustomImage
-//                                                   ? FontWeight.bold
-//                                                   : FontWeight.normal)
-//                                                   : FontWeight.normal,
-//                                               color: hasArvanConfig
-//                                                   ? (useCustomImage
-//                                                   ? Colors.green.shade700
-//                                                   : Colors.grey.shade700)
-//                                                   : Colors.orange.shade700,
-//                                             ),
-//                                           ),
-//                                         ),
-//                                       ],
-//                                     ),
-//                                     if (hasArvanConfig) ...[
-//                                       const SizedBox(height: 8),
-//                                       Row(
-//                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-//                                         children: [
-//                                           const Text(
-//                                             'فعال کردن آپلود عکس',
-//                                             style: TextStyle(fontSize: 13),
-//                                           ),
-//                                           Switch(
-//                                             value: useCustomImage,
-//                                             onChanged: (value) {
-//                                               setState(() {
-//                                                 useCustomImage = value;
-//                                                 if (!value) {
-//                                                   uploadedImageUrl = '';
-//                                                 }
-//                                               });
-//                                             },
-//                                             activeColor: Colors.green,
-//                                           ),
-//                                         ],
-//                                       ),
-//                                     ],
-//                                   ],
-//                                 ),
-//                               ),
-//                               const SizedBox(height: 12),
-//                               if (useCustomImage && hasArvanConfig) ...[
-//                                 Container(
-//                                   padding: const EdgeInsets.all(12),
-//                                   decoration: BoxDecoration(
-//                                     color: Colors.grey.shade50,
-//                                     borderRadius: BorderRadius.circular(8),
-//                                     border: Border.all(
-//                                       color: Colors.grey.shade300,
-//                                     ),
-//                                   ),
-//                                   child: Column(
-//                                     crossAxisAlignment: CrossAxisAlignment.start,
-//                                     children: [
-//                                       const Text(
-//                                         '🖼️ انتخاب عکس از دستگاه',
-//                                         style: TextStyle(
-//                                           fontWeight: FontWeight.bold,
-//                                           fontSize: 14,
-//                                         ),
-//                                       ),
-//                                       const SizedBox(height: 8),
-//                                       ImagePickerWithUpload(
-//                                         initialImageUrl: uploadedImageUrl.isNotEmpty
-//                                             ? uploadedImageUrl
-//                                             : null,
-//                                         onImageUploaded: (url) {
-//                                           setState(() {
-//                                             uploadedImageUrl = url;
-//                                           });
-//                                         },
-//                                         width: 120,
-//                                         height: 120,
-//                                         fit: BoxFit.cover,
-//                                         placeHolderIcon: Typicons.cloud,
-//                                         uploadFolder: 'custom_links',
-//                                       ),
-//                                       const SizedBox(height: 4),
-//                                       Text(
-//                                         'برای انتخاب یا آپلود عکس کلیک کنید',
-//                                         style: TextStyle(
-//                                           fontSize: 11,
-//                                           color: Colors.grey.shade600,
-//                                         ),
-//                                       ),
-//                                       if (uploadedImageUrl.isNotEmpty)
-//                                         Padding(
-//                                           padding: const EdgeInsets.only(top: 4),
-//                                           child: Text(
-//                                             '✅ عکس آپلود شد',
-//                                             style: TextStyle(
-//                                               fontSize: 12,
-//                                               color: Colors.green.shade700,
-//                                               fontWeight: FontWeight.bold,
-//                                             ),
-//                                           ),
-//                                         ),
-//                                     ],
-//                                   ),
-//                                 ),
-//                                 const SizedBox(height: 12),
-//                               ],
-//                             ],
-//                             TextField(
-//                               controller: nameController,
-//                               decoration: const InputDecoration(
-//                                 labelText: 'نام فارسی',
-//                                 prefixIcon: Icon(
-//                                   Typicons.pencil,
-//                                   color: Colors.blue,
-//                                 ),
-//                                 border: OutlineInputBorder(),
-//                                 hintText: 'مثال: اینستاگرام من',
-//                               ),
-//                               autofocus: true,
-//                             ),
-//                             const SizedBox(height: 12),
-//                             TextField(
-//                               controller: linkController,
-//                               decoration: const InputDecoration(
-//                                 labelText: 'آدرس لینک',
-//                                 prefixIcon: Icon(
-//                                   Typicons.link,
-//                                   color: Colors.blue,
-//                                 ),
-//                                 border: OutlineInputBorder(),
-//                                 hintText: 'مثال: https://instagram.com/username',
-//                               ),
-//                               keyboardType: TextInputType.url,
-//                             ),
-//                             const SizedBox(height: 12),
-//                             Container(
-//                               padding: const EdgeInsets.all(12),
-//                               decoration: BoxDecoration(
-//                                 color: Colors.grey.shade50,
-//                                 borderRadius: BorderRadius.circular(8),
-//                                 border: Border.all(
-//                                   color: Colors.grey.shade300,
-//                                 ),
-//                               ),
-//                               child: Row(
-//                                 children: [
-//                                   const Icon(
-//                                     Typicons.tag,
-//                                     size: 16,
-//                                     color: Colors.grey,
-//                                   ),
-//                                   const SizedBox(width: 8),
-//                                   Text(
-//                                     'نوع: ${_typeLabels[category['type']] ?? category['type']}',
-//                                     style: const TextStyle(
-//                                       fontSize: 14,
-//                                       color: Colors.grey,
-//                                     ),
-//                                   ),
-//                                 ],
-//                               ),
-//                             ),
-//                             const SizedBox(height: 16),
-//                             SizedBox(
-//                               width: double.infinity,
-//                               height: 56,
-//                               child: ElevatedButton(
-//                                 onPressed: () async {
-//                                   final newName = nameController.text.trim();
-//                                   final newLink = linkController.text.trim();
-//
-//                                   if (newName.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً نام فارسی را وارد کنید', isError: true);
-//                                     return;
-//                                   }
-//                                   if (newLink.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً آدرس لینک را وارد کنید', isError: true);
-//                                     return;
-//                                   }
-//                                   if (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً عکس را آپلود کنید', isError: true);
-//                                     return;
-//                                   }
-//
-//                                   Navigator.of(modalSheetContext).pop();
-//                                   final finalImageUrl = (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isNotEmpty)
-//                                       ? uploadedImageUrl
-//                                       : (category['icon_url'] ?? '');
-//
-//                                   await _createLink(
-//                                     profileId: SharedPrefManager.userId,
-//                                     iconUrl: finalImageUrl,
-//                                     nameFa: newName,
-//                                     linkUrl: newLink,
-//                                     type: category['type'] ?? '',
-//                                   );
-//                                 },
-//                                 style: ElevatedButton.styleFrom(
-//                                   backgroundColor: Colors.blue,
-//                                   foregroundColor: Colors.white,
-//                                   shape: RoundedRectangleBorder(
-//                                     borderRadius: BorderRadius.circular(12),
-//                                   ),
-//                                 ),
-//                                 child: const Text(
-//                                   'ایجاد لینک',
-//                                   style: TextStyle(fontSize: 16),
-//                                 ),
-//                               ),
-//                             ),
-//                             const SizedBox(height: 24),
-//                           ],
-//                         );
-//                       },
-//                     ),
-//                   ),
-//                 ),
-//               ];
-//             },
-//           ),
-//         ];
-//       },
-//     );
-//   }
-// //6️⃣ _showEditLinkBottomSheet - ویرایش لینک
-//   void _showEditLinkBottomSheet(Map<String, dynamic> link) {
-//     final TextEditingController nameController = TextEditingController(
-//       text: link['name_fa'] ?? '',
-//     );
-//     final TextEditingController linkController = TextEditingController(
-//       text: link['link_url'] ?? '',
-//     );
-//
-//     String uploadedImageUrl = link['icon_url'] ?? '';
-//     final bool isCustom = link['type'] == 'custom';
-//     bool useCustomImage = false;
-//     bool hasArvanConfig = false;
-//
-//     if (isCustom) {
-//       final defaultCustomIcon = _categories.firstWhere(
-//             (cat) => cat['type'] == 'custom',
-//         orElse: () => {'icon_url': ''},
-//       );
-//       if (link['icon_url'] != defaultCustomIcon['icon_url'] &&
-//           link['icon_url']?.isNotEmpty == true) {
-//         useCustomImage = true;
-//         uploadedImageUrl = link['icon_url'] ?? '';
-//       }
-//     }
-//
-//     _checkArvanConfig().then((value) {
-//       hasArvanConfig = value;
-//     });
-//
-//     WoltModalSheet.show<void>(
-//       context: context,
-//       modalTypeBuilder: (context) {
-//         final width = MediaQuery.sizeOf(context).width;
-//         if (width < 524) {
-//           return const WoltBottomSheetType().copyWith(
-//             showDragHandle: true,
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-//             ),
-//           );
-//         } else {
-//           return const WoltDialogType().copyWith(
-//             barrierDismissible: true,
-//             forceMaxHeight: false,
-//             shapeBorder: const RoundedRectangleBorder(
-//               borderRadius: BorderRadius.all(Radius.circular(28)),
-//             ),
-//           );
-//         }
-//       },
-//       pageListBuilder: (modalSheetContext) {
-//         return [
-//           SliverWoltModalSheetPage(
-//             resizeToAvoidBottomInset: true,
-//             heroImage: Container(
-//               height: 80,
-//               decoration: BoxDecoration(
-//                 color: Colors.blue.shade50,
-//                 borderRadius: const BorderRadius.vertical(
-//                   top: Radius.circular(24),
-//                 ),
-//               ),
-//               child: Center(
-//                 child: ClipRRect(
-//                   borderRadius: BorderRadius.circular(12),
-//                   child: Image.network(
-//                     useCustomImage && uploadedImageUrl.isNotEmpty
-//                         ? uploadedImageUrl
-//                         : (link['icon_url'] ?? ''),
-//                     height: 48,
-//                     width: 48,
-//                     fit: BoxFit.cover,
-//                     errorBuilder: (context, error, stackTrace) {
-//                       return Container(
-//                         height: 48,
-//                         width: 48,
-//                         color: Colors.blue.shade100,
-//                         child: const Icon(
-//                           Typicons.link,
-//                           size: 30,
-//                           color: Colors.blue,
-//                         ),
-//                       );
-//                     },
-//                   ),
-//                 ),
-//               ),
-//             ),
-//             pageTitle: const Text(
-//               'ویرایش لینک',
-//               style: TextStyle(
-//                 fontSize: 22,
-//                 fontWeight: FontWeight.bold,
-//               ),
-//             ),
-//             trailingNavBarWidget: IconButton(
-//               icon: const Icon(Icons.close, color: Colors.grey),
-//               onPressed: () => Navigator.of(modalSheetContext).pop(),
-//             ),
-//             mainContentSliversBuilder: (context) {
-//               return [
-//                 SliverPadding(
-//                   padding: const EdgeInsets.symmetric(horizontal: 24),
-//                   sliver: SliverToBoxAdapter(
-//                     child: Column(
-//                       mainAxisSize: MainAxisSize.min,
-//                       crossAxisAlignment: CrossAxisAlignment.start,
-//                       children: [
-//                         const SizedBox(height: 8),
-//                         if (isCustom) ...[
-//                           Container(
-//                             padding: const EdgeInsets.all(12),
-//                             decoration: BoxDecoration(
-//                               color: hasArvanConfig
-//                                   ? Colors.blue.shade50
-//                                   : Colors.grey.shade100,
-//                               borderRadius: BorderRadius.circular(8),
-//                               border: Border.all(
-//                                 color: hasArvanConfig
-//                                     ? Colors.blue.shade200
-//                                     : Colors.grey.shade300,
-//                               ),
-//                             ),
-//                             child: Column(
-//                               crossAxisAlignment: CrossAxisAlignment.start,
-//                               children: [
-//                                 Row(
-//                                   children: [
-//                                     Icon(
-//                                       hasArvanConfig
-//                                           ? (useCustomImage
-//                                           ? Typicons.check_outline
-//                                           : Typicons.cancel_circled)
-//                                           : Typicons.warning,
-//                                       color: hasArvanConfig
-//                                           ? (useCustomImage
-//                                           ? Colors.green
-//                                           : Colors.grey)
-//                                           : Colors.orange,
-//                                     ),
-//                                     const SizedBox(width: 8),
-//                                     Expanded(
-//                                       child: Text(
-//                                         hasArvanConfig
-//                                             ? 'آپلود عکس شخصی روی Arvan Cloud'
-//                                             : '⚠️ تنظیمات Arvan یافت نشد',
-//                                         style: TextStyle(
-//                                           fontSize: 14,
-//                                           fontWeight: hasArvanConfig
-//                                               ? (useCustomImage
-//                                               ? FontWeight.bold
-//                                               : FontWeight.normal)
-//                                               : FontWeight.normal,
-//                                           color: hasArvanConfig
-//                                               ? (useCustomImage
-//                                               ? Colors.green.shade700
-//                                               : Colors.grey.shade700)
-//                                               : Colors.orange.shade700,
-//                                         ),
-//                                       ),
-//                                     ),
-//                                   ],
-//                                 ),
-//                                 if (hasArvanConfig) ...[
-//                                   const SizedBox(height: 8),
-//                                   Row(
-//                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-//                                     children: [
-//                                       const Text(
-//                                         'فعال کردن آپلود عکس',
-//                                         style: TextStyle(fontSize: 13),
-//                                       ),
-//                                       Switch(
-//                                         value: useCustomImage,
-//                                         onChanged: (value) {
-//                                           useCustomImage = value;
-//                                           if (!value) {
-//                                             final defaultIcon = _categories.firstWhere(
-//                                                   (cat) => cat['type'] == 'custom',
-//                                               orElse: () => {'icon_url': ''},
-//                                             );
-//                                             uploadedImageUrl = defaultIcon['icon_url'] ?? '';
-//                                           } else {
-//                                             uploadedImageUrl = link['icon_url'] ?? '';
-//                                           }
-//                                         },
-//                                         activeColor: Colors.green,
-//                                       ),
-//                                     ],
-//                                   ),
-//                                 ],
-//                               ],
-//                             ),
-//                           ),
-//                           const SizedBox(height: 12),
-//                           if (useCustomImage && hasArvanConfig) ...[
-//                             Container(
-//                               padding: const EdgeInsets.all(12),
-//                               decoration: BoxDecoration(
-//                                 color: Colors.grey.shade50,
-//                                 borderRadius: BorderRadius.circular(8),
-//                                 border: Border.all(
-//                                   color: Colors.grey.shade300,
-//                                 ),
-//                               ),
-//                               child: Column(
-//                                 crossAxisAlignment: CrossAxisAlignment.start,
-//                                 children: [
-//                                   const Text(
-//                                     '🖼️ انتخاب عکس از دستگاه',
-//                                     style: TextStyle(
-//                                       fontWeight: FontWeight.bold,
-//                                       fontSize: 14,
-//                                     ),
-//                                   ),
-//                                   const SizedBox(height: 8),
-//                                   ImagePickerWithUpload(
-//                                     initialImageUrl: uploadedImageUrl.isNotEmpty
-//                                         ? uploadedImageUrl
-//                                         : null,
-//                                     onImageUploaded: (url) {
-//                                       uploadedImageUrl = url;
-//                                     },
-//                                     width: 120,
-//                                     height: 120,
-//                                     fit: BoxFit.cover,
-//                                     placeHolderIcon: Typicons.cloud,
-//                                     uploadFolder: 'custom_links',
-//                                   ),
-//                                   const SizedBox(height: 4),
-//                                   Text(
-//                                     'برای انتخاب یا آپلود عکس کلیک کنید',
-//                                     style: TextStyle(
-//                                       fontSize: 11,
-//                                       color: Colors.grey.shade600,
-//                                     ),
-//                                   ),
-//                                   if (uploadedImageUrl.isNotEmpty)
-//                                     Padding(
-//                                       padding: const EdgeInsets.only(top: 4),
-//                                       child: Text(
-//                                         '✅ عکس آپلود شد',
-//                                         style: TextStyle(
-//                                           fontSize: 12,
-//                                           color: Colors.green.shade700,
-//                                           fontWeight: FontWeight.bold,
-//                                         ),
-//                                       ),
-//                                     ),
-//                                 ],
-//                               ),
-//                             ),
-//                             const SizedBox(height: 12),
-//                           ],
-//                         ],
-//                         TextField(
-//                           controller: nameController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'نام فارسی',
-//                             prefixIcon: Icon(
-//                               Typicons.pencil,
-//                               color: Colors.blue,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                           ),
-//                         ),
-//                         const SizedBox(height: 12),
-//                         TextField(
-//                           controller: linkController,
-//                           decoration: const InputDecoration(
-//                             labelText: 'آدرس لینک',
-//                             prefixIcon: Icon(
-//                               Typicons.link,
-//                               color: Colors.blue,
-//                             ),
-//                             border: OutlineInputBorder(),
-//                           ),
-//                           keyboardType: TextInputType.url,
-//                         ),
-//                         const SizedBox(height: 12),
-//                         Container(
-//                           padding: const EdgeInsets.all(12),
-//                           decoration: BoxDecoration(
-//                             color: Colors.grey.shade50,
-//                             borderRadius: BorderRadius.circular(8),
-//                             border: Border.all(
-//                               color: Colors.grey.shade300,
-//                             ),
-//                           ),
-//                           child: Row(
-//                             children: [
-//                               const Icon(
-//                                 Typicons.eye,
-//                                 size: 16,
-//                                 color: Colors.grey,
-//                               ),
-//                               const SizedBox(width: 8),
-//                               Text(
-//                                 'بازدید: ${link['visit'] ?? 0}',
-//                                 style: const TextStyle(
-//                                   fontSize: 14,
-//                                   color: Colors.grey,
-//                                 ),
-//                               ),
-//                             ],
-//                           ),
-//                         ),
-//                         const SizedBox(height: 16),
-//                         Row(
-//                           children: [
-//                             Expanded(
-//                               child: ElevatedButton(
-//                                 onPressed: () async {
-//                                   final newName = nameController.text.trim();
-//                                   final newLink = linkController.text.trim();
-//
-//                                   if (newName.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً نام فارسی را وارد کنید', isError: true);
-//                                     return;
-//                                   }
-//                                   if (newLink.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً آدرس لینک را وارد کنید', isError: true);
-//                                     return;
-//                                   }
-//                                   if (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isEmpty) {
-//                                     _showSnackbar('خطا', 'لطفاً عکس را آپلود کنید', isError: true);
-//                                     return;
-//                                   }
-//
-//                                   Navigator.of(modalSheetContext).pop();
-//                                   final finalImageUrl = (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isNotEmpty)
-//                                       ? uploadedImageUrl
-//                                       : (link['icon_url'] ?? '');
-//
-//                                   await _updateLinkWithImage(
-//                                     documentId: link['id'],
-//                                     nameFa: newName,
-//                                     linkUrl: newLink,
-//                                     iconUrl: finalImageUrl,
-//                                   );
-//                                 },
-//                                 style: ElevatedButton.styleFrom(
-//                                   shape: RoundedRectangleBorder(
-//                                     borderRadius: BorderRadius.circular(12),
-//                                   ),
-//                                 ),
-//                                 child: const Text('ذخیره تغییرات'),
-//                               ),
-//                             ),
-//                             const SizedBox(width: 12),
-//                             Expanded(
-//                               child: ElevatedButton(
-//                                 onPressed: () async {
-//                                   Navigator.of(modalSheetContext).pop();
-//                                   await _deleteLink(link['id']);
-//                                 },
-//                                 style: ElevatedButton.styleFrom(
-//                                   backgroundColor: Colors.red,
-//                                   foregroundColor: Colors.white,
-//                                   shape: RoundedRectangleBorder(
-//                                     borderRadius: BorderRadius.circular(12),
-//                                   ),
-//                                 ),
-//                                 child: const Text('حذف'),
-//                               ),
-//                             ),
-//                           ],
-//                         ),
-//                         const SizedBox(height: 24),
-//                       ],
-//                     ),
-//                   ),
-//                 ),
-//               ];
-//             },
-//           ),
-//         ];
-//       },
-//     );
-//   }
+  //   void _showCreateLinkBottomSheet(Map<String, dynamic> category) {
+  //     final TextEditingController nameController = TextEditingController(
+  //       text: category['name_fa'] ?? '',
+  //     );
+  //     final TextEditingController linkController = TextEditingController();
+  //
+  //     String uploadedImageUrl = '';
+  //     bool useCustomImage = false;
+  //     final bool isCustom = category['type'] == 'custom';
+  //     bool hasArvanConfig = false;
+  //
+  //     _checkArvanConfig().then((value) {
+  //       hasArvanConfig = value;
+  //     });
+  //
+  //     final existingCount = _userLinks
+  //         .where(
+  //           (link) =>
+  //       link['icon_url'] == category['icon_url'] &&
+  //           link['type'] == category['type'],
+  //     )
+  //         .length;
+  //
+  //     if (existingCount > 0) {
+  //       nameController.text = '${category['name_fa']} ${existingCount + 1}';
+  //     }
+  //
+  //     WoltModalSheet.show<void>(
+  //       context: context,
+  //       modalTypeBuilder: (context) {
+  //         final width = MediaQuery.sizeOf(context).width;
+  //         if (width < 524) {
+  //           return const WoltBottomSheetType().copyWith(
+  //             showDragHandle: true,
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  //             ),
+  //           );
+  //         } else {
+  //           return const WoltDialogType().copyWith(
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.all(Radius.circular(28)),
+  //             ),
+  //           );
+  //         }
+  //       },
+  //       pageListBuilder: (modalSheetContext) {
+  //         return [
+  //           SliverWoltModalSheetPage(
+  //             resizeToAvoidBottomInset: true,
+  //             heroImage: Container(
+  //               height: 80,
+  //               decoration: BoxDecoration(
+  //                 color: Colors.blue.shade50,
+  //                 borderRadius: const BorderRadius.vertical(
+  //                   top: Radius.circular(24),
+  //                 ),
+  //               ),
+  //               child: Center(
+  //                 child: ClipRRect(
+  //                   borderRadius: BorderRadius.circular(12),
+  //                   child: Image.network(
+  //                     useCustomImage && uploadedImageUrl.isNotEmpty
+  //                         ? uploadedImageUrl
+  //                         : (category['icon_url'] ?? ''),
+  //                     height: 48,
+  //                     width: 48,
+  //                     fit: BoxFit.cover,
+  //                     errorBuilder: (context, error, stackTrace) {
+  //                       return Container(
+  //                         height: 48,
+  //                         width: 48,
+  //                         color: Colors.blue.shade100,
+  //                         child: const Icon(
+  //                           Typicons.link,
+  //                           size: 30,
+  //                           color: Colors.blue,
+  //                         ),
+  //                       );
+  //                     },
+  //                   ),
+  //                 ),
+  //               ),
+  //             ),
+  //             pageTitle: const Text(
+  //               'ایجاد لینک جدید',
+  //               style: TextStyle(
+  //                 fontSize: 22,
+  //                 fontWeight: FontWeight.bold,
+  //               ),
+  //             ),
+  //             trailingNavBarWidget: IconButton(
+  //               icon: const Icon(Icons.close, color: Colors.grey),
+  //               onPressed: () => Navigator.of(modalSheetContext).pop(),
+  //             ),
+  //             mainContentSliversBuilder: (context) {
+  //               return [
+  //                 SliverPadding(
+  //                   padding: const EdgeInsets.symmetric(horizontal: 24),
+  //                   sliver: SliverToBoxAdapter(
+  //                     child: StatefulBuilder(
+  //                       builder: (context, setState) {
+  //                         // ✅ اینجا StatefulBuilder
+  //                         return Column(
+  //                           mainAxisSize: MainAxisSize.min,
+  //                           crossAxisAlignment: CrossAxisAlignment.start,
+  //                           children: [
+  //                             const SizedBox(height: 8),
+  //                             Container(
+  //                               padding: const EdgeInsets.all(8),
+  //                               decoration: BoxDecoration(
+  //                                 color: Colors.blue.shade50,
+  //                                 borderRadius: BorderRadius.circular(8),
+  //                               ),
+  //                               child: Row(
+  //                                 children: [
+  //                                   const Icon(
+  //                                     Typicons.info,
+  //                                     size: 16,
+  //                                     color: Colors.blue,
+  //                                   ),
+  //                                   const SizedBox(width: 8),
+  //                                   Text(
+  //                                     'تعداد لینک‌های ساخته شده: $existingCount',
+  //                                     style: const TextStyle(
+  //                                       fontSize: 12,
+  //                                       color: Colors.blue,
+  //                                     ),
+  //                                   ),
+  //                                 ],
+  //                               ),
+  //                             ),
+  //                             const SizedBox(height: 12),
+  //                             if (isCustom) ...[
+  //                               Container(
+  //                                 padding: const EdgeInsets.all(12),
+  //                                 decoration: BoxDecoration(
+  //                                   color: hasArvanConfig
+  //                                       ? Colors.blue.shade50
+  //                                       : Colors.grey.shade100,
+  //                                   borderRadius: BorderRadius.circular(8),
+  //                                   border: Border.all(
+  //                                     color: hasArvanConfig
+  //                                         ? Colors.blue.shade200
+  //                                         : Colors.grey.shade300,
+  //                                   ),
+  //                                 ),
+  //                                 child: Column(
+  //                                   crossAxisAlignment: CrossAxisAlignment.start,
+  //                                   children: [
+  //                                     Row(
+  //                                       children: [
+  //                                         Icon(
+  //                                           hasArvanConfig
+  //                                               ? (useCustomImage
+  //                                               ? Typicons.check_outline
+  //                                               : Typicons.cancel_circled)
+  //                                               : Typicons.warning,
+  //                                           color: hasArvanConfig
+  //                                               ? (useCustomImage
+  //                                               ? Colors.green
+  //                                               : Colors.grey)
+  //                                               : Colors.orange,
+  //                                         ),
+  //                                         const SizedBox(width: 8),
+  //                                         Expanded(
+  //                                           child: Text(
+  //                                             hasArvanConfig
+  //                                                 ? 'آپلود عکس شخصی روی Arvan Cloud'
+  //                                                 : '⚠️ تنظیمات Arvan یافت نشد',
+  //                                             style: TextStyle(
+  //                                               fontSize: 14,
+  //                                               fontWeight: hasArvanConfig
+  //                                                   ? (useCustomImage
+  //                                                   ? FontWeight.bold
+  //                                                   : FontWeight.normal)
+  //                                                   : FontWeight.normal,
+  //                                               color: hasArvanConfig
+  //                                                   ? (useCustomImage
+  //                                                   ? Colors.green.shade700
+  //                                                   : Colors.grey.shade700)
+  //                                                   : Colors.orange.shade700,
+  //                                             ),
+  //                                           ),
+  //                                         ),
+  //                                       ],
+  //                                     ),
+  //                                     if (hasArvanConfig) ...[
+  //                                       const SizedBox(height: 8),
+  //                                       Row(
+  //                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //                                         children: [
+  //                                           const Text(
+  //                                             'فعال کردن آپلود عکس',
+  //                                             style: TextStyle(fontSize: 13),
+  //                                           ),
+  //                                           Switch(
+  //                                             value: useCustomImage,
+  //                                             onChanged: (value) {
+  //                                               setState(() {
+  //                                                 useCustomImage = value;
+  //                                                 if (!value) {
+  //                                                   uploadedImageUrl = '';
+  //                                                 }
+  //                                               });
+  //                                             },
+  //                                             activeColor: Colors.green,
+  //                                           ),
+  //                                         ],
+  //                                       ),
+  //                                     ],
+  //                                   ],
+  //                                 ),
+  //                               ),
+  //                               const SizedBox(height: 12),
+  //                               if (useCustomImage && hasArvanConfig) ...[
+  //                                 Container(
+  //                                   padding: const EdgeInsets.all(12),
+  //                                   decoration: BoxDecoration(
+  //                                     color: Colors.grey.shade50,
+  //                                     borderRadius: BorderRadius.circular(8),
+  //                                     border: Border.all(
+  //                                       color: Colors.grey.shade300,
+  //                                     ),
+  //                                   ),
+  //                                   child: Column(
+  //                                     crossAxisAlignment: CrossAxisAlignment.start,
+  //                                     children: [
+  //                                       const Text(
+  //                                         '🖼️ انتخاب عکس از دستگاه',
+  //                                         style: TextStyle(
+  //                                           fontWeight: FontWeight.bold,
+  //                                           fontSize: 14,
+  //                                         ),
+  //                                       ),
+  //                                       const SizedBox(height: 8),
+  //                                       ImagePickerWithUpload(
+  //                                         initialImageUrl: uploadedImageUrl.isNotEmpty
+  //                                             ? uploadedImageUrl
+  //                                             : null,
+  //                                         onImageUploaded: (url) {
+  //                                           setState(() {
+  //                                             uploadedImageUrl = url;
+  //                                           });
+  //                                         },
+  //                                         width: 120,
+  //                                         height: 120,
+  //                                         fit: BoxFit.cover,
+  //                                         placeHolderIcon: Typicons.cloud,
+  //                                         uploadFolder: 'custom_links',
+  //                                       ),
+  //                                       const SizedBox(height: 4),
+  //                                       Text(
+  //                                         'برای انتخاب یا آپلود عکس کلیک کنید',
+  //                                         style: TextStyle(
+  //                                           fontSize: 11,
+  //                                           color: Colors.grey.shade600,
+  //                                         ),
+  //                                       ),
+  //                                       if (uploadedImageUrl.isNotEmpty)
+  //                                         Padding(
+  //                                           padding: const EdgeInsets.only(top: 4),
+  //                                           child: Text(
+  //                                             '✅ عکس آپلود شد',
+  //                                             style: TextStyle(
+  //                                               fontSize: 12,
+  //                                               color: Colors.green.shade700,
+  //                                               fontWeight: FontWeight.bold,
+  //                                             ),
+  //                                           ),
+  //                                         ),
+  //                                     ],
+  //                                   ),
+  //                                 ),
+  //                                 const SizedBox(height: 12),
+  //                               ],
+  //                             ],
+  //                             TextField(
+  //                               controller: nameController,
+  //                               decoration: const InputDecoration(
+  //                                 labelText: 'نام فارسی',
+  //                                 prefixIcon: Icon(
+  //                                   Typicons.pencil,
+  //                                   color: Colors.blue,
+  //                                 ),
+  //                                 border: OutlineInputBorder(),
+  //                                 hintText: 'مثال: اینستاگرام من',
+  //                               ),
+  //                               autofocus: true,
+  //                             ),
+  //                             const SizedBox(height: 12),
+  //                             TextField(
+  //                               controller: linkController,
+  //                               decoration: const InputDecoration(
+  //                                 labelText: 'آدرس لینک',
+  //                                 prefixIcon: Icon(
+  //                                   Typicons.link,
+  //                                   color: Colors.blue,
+  //                                 ),
+  //                                 border: OutlineInputBorder(),
+  //                                 hintText: 'مثال: https://instagram.com/username',
+  //                               ),
+  //                               keyboardType: TextInputType.url,
+  //                             ),
+  //                             const SizedBox(height: 12),
+  //                             Container(
+  //                               padding: const EdgeInsets.all(12),
+  //                               decoration: BoxDecoration(
+  //                                 color: Colors.grey.shade50,
+  //                                 borderRadius: BorderRadius.circular(8),
+  //                                 border: Border.all(
+  //                                   color: Colors.grey.shade300,
+  //                                 ),
+  //                               ),
+  //                               child: Row(
+  //                                 children: [
+  //                                   const Icon(
+  //                                     Typicons.tag,
+  //                                     size: 16,
+  //                                     color: Colors.grey,
+  //                                   ),
+  //                                   const SizedBox(width: 8),
+  //                                   Text(
+  //                                     'نوع: ${_typeLabels[category['type']] ?? category['type']}',
+  //                                     style: const TextStyle(
+  //                                       fontSize: 14,
+  //                                       color: Colors.grey,
+  //                                     ),
+  //                                   ),
+  //                                 ],
+  //                               ),
+  //                             ),
+  //                             const SizedBox(height: 16),
+  //                             SizedBox(
+  //                               width: double.infinity,
+  //                               height: 56,
+  //                               child: ElevatedButton(
+  //                                 onPressed: () async {
+  //                                   final newName = nameController.text.trim();
+  //                                   final newLink = linkController.text.trim();
+  //
+  //                                   if (newName.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً نام فارسی را وارد کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //                                   if (newLink.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً آدرس لینک را وارد کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //                                   if (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً عکس را آپلود کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //
+  //                                   Navigator.of(modalSheetContext).pop();
+  //                                   final finalImageUrl = (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isNotEmpty)
+  //                                       ? uploadedImageUrl
+  //                                       : (category['icon_url'] ?? '');
+  //
+  //                                   await _createLink(
+  //                                     profileId: SharedPrefManager.userId,
+  //                                     iconUrl: finalImageUrl,
+  //                                     nameFa: newName,
+  //                                     linkUrl: newLink,
+  //                                     type: category['type'] ?? '',
+  //                                   );
+  //                                 },
+  //                                 style: ElevatedButton.styleFrom(
+  //                                   backgroundColor: Colors.blue,
+  //                                   foregroundColor: Colors.white,
+  //                                   shape: RoundedRectangleBorder(
+  //                                     borderRadius: BorderRadius.circular(12),
+  //                                   ),
+  //                                 ),
+  //                                 child: const Text(
+  //                                   'ایجاد لینک',
+  //                                   style: TextStyle(fontSize: 16),
+  //                                 ),
+  //                               ),
+  //                             ),
+  //                             const SizedBox(height: 24),
+  //                           ],
+  //                         );
+  //                       },
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ];
+  //             },
+  //           ),
+  //         ];
+  //       },
+  //     );
+  //   }
+  // //6️⃣ _showEditLinkBottomSheet - ویرایش لینک
+  //   void _showEditLinkBottomSheet(Map<String, dynamic> link) {
+  //     final TextEditingController nameController = TextEditingController(
+  //       text: link['name_fa'] ?? '',
+  //     );
+  //     final TextEditingController linkController = TextEditingController(
+  //       text: link['link_url'] ?? '',
+  //     );
+  //
+  //     String uploadedImageUrl = link['icon_url'] ?? '';
+  //     final bool isCustom = link['type'] == 'custom';
+  //     bool useCustomImage = false;
+  //     bool hasArvanConfig = false;
+  //
+  //     if (isCustom) {
+  //       final defaultCustomIcon = _categories.firstWhere(
+  //             (cat) => cat['type'] == 'custom',
+  //         orElse: () => {'icon_url': ''},
+  //       );
+  //       if (link['icon_url'] != defaultCustomIcon['icon_url'] &&
+  //           link['icon_url']?.isNotEmpty == true) {
+  //         useCustomImage = true;
+  //         uploadedImageUrl = link['icon_url'] ?? '';
+  //       }
+  //     }
+  //
+  //     _checkArvanConfig().then((value) {
+  //       hasArvanConfig = value;
+  //     });
+  //
+  //     WoltModalSheet.show<void>(
+  //       context: context,
+  //       modalTypeBuilder: (context) {
+  //         final width = MediaQuery.sizeOf(context).width;
+  //         if (width < 524) {
+  //           return const WoltBottomSheetType().copyWith(
+  //             showDragHandle: true,
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  //             ),
+  //           );
+  //         } else {
+  //           return const WoltDialogType().copyWith(
+  //             barrierDismissible: true,
+  //             forceMaxHeight: false,
+  //             shapeBorder: const RoundedRectangleBorder(
+  //               borderRadius: BorderRadius.all(Radius.circular(28)),
+  //             ),
+  //           );
+  //         }
+  //       },
+  //       pageListBuilder: (modalSheetContext) {
+  //         return [
+  //           SliverWoltModalSheetPage(
+  //             resizeToAvoidBottomInset: true,
+  //             heroImage: Container(
+  //               height: 80,
+  //               decoration: BoxDecoration(
+  //                 color: Colors.blue.shade50,
+  //                 borderRadius: const BorderRadius.vertical(
+  //                   top: Radius.circular(24),
+  //                 ),
+  //               ),
+  //               child: Center(
+  //                 child: ClipRRect(
+  //                   borderRadius: BorderRadius.circular(12),
+  //                   child: Image.network(
+  //                     useCustomImage && uploadedImageUrl.isNotEmpty
+  //                         ? uploadedImageUrl
+  //                         : (link['icon_url'] ?? ''),
+  //                     height: 48,
+  //                     width: 48,
+  //                     fit: BoxFit.cover,
+  //                     errorBuilder: (context, error, stackTrace) {
+  //                       return Container(
+  //                         height: 48,
+  //                         width: 48,
+  //                         color: Colors.blue.shade100,
+  //                         child: const Icon(
+  //                           Typicons.link,
+  //                           size: 30,
+  //                           color: Colors.blue,
+  //                         ),
+  //                       );
+  //                     },
+  //                   ),
+  //                 ),
+  //               ),
+  //             ),
+  //             pageTitle: const Text(
+  //               'ویرایش لینک',
+  //               style: TextStyle(
+  //                 fontSize: 22,
+  //                 fontWeight: FontWeight.bold,
+  //               ),
+  //             ),
+  //             trailingNavBarWidget: IconButton(
+  //               icon: const Icon(Icons.close, color: Colors.grey),
+  //               onPressed: () => Navigator.of(modalSheetContext).pop(),
+  //             ),
+  //             mainContentSliversBuilder: (context) {
+  //               return [
+  //                 SliverPadding(
+  //                   padding: const EdgeInsets.symmetric(horizontal: 24),
+  //                   sliver: SliverToBoxAdapter(
+  //                     child: Column(
+  //                       mainAxisSize: MainAxisSize.min,
+  //                       crossAxisAlignment: CrossAxisAlignment.start,
+  //                       children: [
+  //                         const SizedBox(height: 8),
+  //                         if (isCustom) ...[
+  //                           Container(
+  //                             padding: const EdgeInsets.all(12),
+  //                             decoration: BoxDecoration(
+  //                               color: hasArvanConfig
+  //                                   ? Colors.blue.shade50
+  //                                   : Colors.grey.shade100,
+  //                               borderRadius: BorderRadius.circular(8),
+  //                               border: Border.all(
+  //                                 color: hasArvanConfig
+  //                                     ? Colors.blue.shade200
+  //                                     : Colors.grey.shade300,
+  //                               ),
+  //                             ),
+  //                             child: Column(
+  //                               crossAxisAlignment: CrossAxisAlignment.start,
+  //                               children: [
+  //                                 Row(
+  //                                   children: [
+  //                                     Icon(
+  //                                       hasArvanConfig
+  //                                           ? (useCustomImage
+  //                                           ? Typicons.check_outline
+  //                                           : Typicons.cancel_circled)
+  //                                           : Typicons.warning,
+  //                                       color: hasArvanConfig
+  //                                           ? (useCustomImage
+  //                                           ? Colors.green
+  //                                           : Colors.grey)
+  //                                           : Colors.orange,
+  //                                     ),
+  //                                     const SizedBox(width: 8),
+  //                                     Expanded(
+  //                                       child: Text(
+  //                                         hasArvanConfig
+  //                                             ? 'آپلود عکس شخصی روی Arvan Cloud'
+  //                                             : '⚠️ تنظیمات Arvan یافت نشد',
+  //                                         style: TextStyle(
+  //                                           fontSize: 14,
+  //                                           fontWeight: hasArvanConfig
+  //                                               ? (useCustomImage
+  //                                               ? FontWeight.bold
+  //                                               : FontWeight.normal)
+  //                                               : FontWeight.normal,
+  //                                           color: hasArvanConfig
+  //                                               ? (useCustomImage
+  //                                               ? Colors.green.shade700
+  //                                               : Colors.grey.shade700)
+  //                                               : Colors.orange.shade700,
+  //                                         ),
+  //                                       ),
+  //                                     ),
+  //                                   ],
+  //                                 ),
+  //                                 if (hasArvanConfig) ...[
+  //                                   const SizedBox(height: 8),
+  //                                   Row(
+  //                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //                                     children: [
+  //                                       const Text(
+  //                                         'فعال کردن آپلود عکس',
+  //                                         style: TextStyle(fontSize: 13),
+  //                                       ),
+  //                                       Switch(
+  //                                         value: useCustomImage,
+  //                                         onChanged: (value) {
+  //                                           useCustomImage = value;
+  //                                           if (!value) {
+  //                                             final defaultIcon = _categories.firstWhere(
+  //                                                   (cat) => cat['type'] == 'custom',
+  //                                               orElse: () => {'icon_url': ''},
+  //                                             );
+  //                                             uploadedImageUrl = defaultIcon['icon_url'] ?? '';
+  //                                           } else {
+  //                                             uploadedImageUrl = link['icon_url'] ?? '';
+  //                                           }
+  //                                         },
+  //                                         activeColor: Colors.green,
+  //                                       ),
+  //                                     ],
+  //                                   ),
+  //                                 ],
+  //                               ],
+  //                             ),
+  //                           ),
+  //                           const SizedBox(height: 12),
+  //                           if (useCustomImage && hasArvanConfig) ...[
+  //                             Container(
+  //                               padding: const EdgeInsets.all(12),
+  //                               decoration: BoxDecoration(
+  //                                 color: Colors.grey.shade50,
+  //                                 borderRadius: BorderRadius.circular(8),
+  //                                 border: Border.all(
+  //                                   color: Colors.grey.shade300,
+  //                                 ),
+  //                               ),
+  //                               child: Column(
+  //                                 crossAxisAlignment: CrossAxisAlignment.start,
+  //                                 children: [
+  //                                   const Text(
+  //                                     '🖼️ انتخاب عکس از دستگاه',
+  //                                     style: TextStyle(
+  //                                       fontWeight: FontWeight.bold,
+  //                                       fontSize: 14,
+  //                                     ),
+  //                                   ),
+  //                                   const SizedBox(height: 8),
+  //                                   ImagePickerWithUpload(
+  //                                     initialImageUrl: uploadedImageUrl.isNotEmpty
+  //                                         ? uploadedImageUrl
+  //                                         : null,
+  //                                     onImageUploaded: (url) {
+  //                                       uploadedImageUrl = url;
+  //                                     },
+  //                                     width: 120,
+  //                                     height: 120,
+  //                                     fit: BoxFit.cover,
+  //                                     placeHolderIcon: Typicons.cloud,
+  //                                     uploadFolder: 'custom_links',
+  //                                   ),
+  //                                   const SizedBox(height: 4),
+  //                                   Text(
+  //                                     'برای انتخاب یا آپلود عکس کلیک کنید',
+  //                                     style: TextStyle(
+  //                                       fontSize: 11,
+  //                                       color: Colors.grey.shade600,
+  //                                     ),
+  //                                   ),
+  //                                   if (uploadedImageUrl.isNotEmpty)
+  //                                     Padding(
+  //                                       padding: const EdgeInsets.only(top: 4),
+  //                                       child: Text(
+  //                                         '✅ عکس آپلود شد',
+  //                                         style: TextStyle(
+  //                                           fontSize: 12,
+  //                                           color: Colors.green.shade700,
+  //                                           fontWeight: FontWeight.bold,
+  //                                         ),
+  //                                       ),
+  //                                     ),
+  //                                 ],
+  //                               ),
+  //                             ),
+  //                             const SizedBox(height: 12),
+  //                           ],
+  //                         ],
+  //                         TextField(
+  //                           controller: nameController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'نام فارسی',
+  //                             prefixIcon: Icon(
+  //                               Typicons.pencil,
+  //                               color: Colors.blue,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 12),
+  //                         TextField(
+  //                           controller: linkController,
+  //                           decoration: const InputDecoration(
+  //                             labelText: 'آدرس لینک',
+  //                             prefixIcon: Icon(
+  //                               Typicons.link,
+  //                               color: Colors.blue,
+  //                             ),
+  //                             border: OutlineInputBorder(),
+  //                           ),
+  //                           keyboardType: TextInputType.url,
+  //                         ),
+  //                         const SizedBox(height: 12),
+  //                         Container(
+  //                           padding: const EdgeInsets.all(12),
+  //                           decoration: BoxDecoration(
+  //                             color: Colors.grey.shade50,
+  //                             borderRadius: BorderRadius.circular(8),
+  //                             border: Border.all(
+  //                               color: Colors.grey.shade300,
+  //                             ),
+  //                           ),
+  //                           child: Row(
+  //                             children: [
+  //                               const Icon(
+  //                                 Typicons.eye,
+  //                                 size: 16,
+  //                                 color: Colors.grey,
+  //                               ),
+  //                               const SizedBox(width: 8),
+  //                               Text(
+  //                                 'بازدید: ${link['visit'] ?? 0}',
+  //                                 style: const TextStyle(
+  //                                   fontSize: 14,
+  //                                   color: Colors.grey,
+  //                                 ),
+  //                               ),
+  //                             ],
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 16),
+  //                         Row(
+  //                           children: [
+  //                             Expanded(
+  //                               child: ElevatedButton(
+  //                                 onPressed: () async {
+  //                                   final newName = nameController.text.trim();
+  //                                   final newLink = linkController.text.trim();
+  //
+  //                                   if (newName.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً نام فارسی را وارد کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //                                   if (newLink.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً آدرس لینک را وارد کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //                                   if (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isEmpty) {
+  //                                     _showSnackbar('خطا', 'لطفاً عکس را آپلود کنید', isError: true);
+  //                                     return;
+  //                                   }
+  //
+  //                                   Navigator.of(modalSheetContext).pop();
+  //                                   final finalImageUrl = (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isNotEmpty)
+  //                                       ? uploadedImageUrl
+  //                                       : (link['icon_url'] ?? '');
+  //
+  //                                   await _updateLinkWithImage(
+  //                                     documentId: link['id'],
+  //                                     nameFa: newName,
+  //                                     linkUrl: newLink,
+  //                                     iconUrl: finalImageUrl,
+  //                                   );
+  //                                 },
+  //                                 style: ElevatedButton.styleFrom(
+  //                                   shape: RoundedRectangleBorder(
+  //                                     borderRadius: BorderRadius.circular(12),
+  //                                   ),
+  //                                 ),
+  //                                 child: const Text('ذخیره تغییرات'),
+  //                               ),
+  //                             ),
+  //                             const SizedBox(width: 12),
+  //                             Expanded(
+  //                               child: ElevatedButton(
+  //                                 onPressed: () async {
+  //                                   Navigator.of(modalSheetContext).pop();
+  //                                   await _deleteLink(link['id']);
+  //                                 },
+  //                                 style: ElevatedButton.styleFrom(
+  //                                   backgroundColor: Colors.red,
+  //                                   foregroundColor: Colors.white,
+  //                                   shape: RoundedRectangleBorder(
+  //                                     borderRadius: BorderRadius.circular(12),
+  //                                   ),
+  //                                 ),
+  //                                 child: const Text('حذف'),
+  //                               ),
+  //                             ),
+  //                           ],
+  //                         ),
+  //                         const SizedBox(height: 24),
+  //                       ],
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ];
+  //             },
+  //           ),
+  //         ];
+  //       },
+  //     );
+  //   }
 
   Future<void> _updateLink(
-      String documentId,
-      String newName,
-      String newLink,
-      ) async {
+    String documentId,
+    String newName,
+    String newLink,
+  ) async {
     setState(() {
       _isLoading = true;
     });
@@ -9087,7 +9171,7 @@ class _LinksScreenState extends State<LinksScreen>
       if (success) {
         setState(() {
           final index = _userLinks.indexWhere(
-                (link) => link['id'] == documentId,
+            (link) => link['id'] == documentId,
           );
           if (index != -1) {
             _userLinks[index]['name_fa'] = newName;
@@ -9121,6 +9205,7 @@ class _LinksScreenState extends State<LinksScreen>
       );
     }
   }
+
   // بررسی وجود تنظیمات Arvan در SharedPreferences
   Future<bool> _hasArvanConfig() async {
     try {
@@ -9364,8 +9449,6 @@ class _LinksScreenState extends State<LinksScreen>
     return grouped;
   }
 
-
-
   Future<void> _createBankCard({
     required String profileId,
     required String cardNumber,
@@ -9450,7 +9533,7 @@ class _LinksScreenState extends State<LinksScreen>
       if (success) {
         setState(() {
           final index = _bankCards.indexWhere(
-                (card) => card['id'] == documentId,
+            (card) => card['id'] == documentId,
           );
           if (index != -1) {
             _bankCards[index]['card_number'] = cardNumber;
@@ -9555,7 +9638,7 @@ class _LinksScreenState extends State<LinksScreen>
       if (success) {
         setState(() {
           final index = _userLinks.indexWhere(
-                (link) => link['id'] == documentId,
+            (link) => link['id'] == documentId,
           );
           if (index != -1) {
             _userLinks[index]['name_fa'] = nameFa;
@@ -9652,8 +9735,6 @@ class _LinksScreenState extends State<LinksScreen>
     }
   }
 
-
-
   Future<void> _deleteLink(String documentId) async {
     setState(() {
       _isLoading = true;
@@ -9737,9 +9818,9 @@ class _LinksScreenState extends State<LinksScreen>
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
-        controller: _tabController,
-        children: [_buildLinksTab(), _buildCardsTab()],
-      ),
+              controller: _tabController,
+              children: [_buildLinksTab(), _buildCardsTab()],
+            ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           if (_tabController.index == 0) {
@@ -9872,24 +9953,24 @@ class _LinksScreenState extends State<LinksScreen>
                                       fit: BoxFit.cover,
                                       errorBuilder:
                                           (context, error, stackTrace) {
-                                        return Container(
-                                          height: 40,
-                                          width: 40,
-                                          decoration: BoxDecoration(
-                                            color: Colors.blue.shade100,
-                                            borderRadius:
-                                            BorderRadius.circular(12),
-                                          ),
-                                          child: Icon(
-                                            _typeIcons[type] ??
-                                                Typicons.link,
-                                            size: 24,
-                                            color:
-                                            _typeColors[type] ??
-                                                Colors.blue,
-                                          ),
-                                        );
-                                      },
+                                            return Container(
+                                              height: 40,
+                                              width: 40,
+                                              decoration: BoxDecoration(
+                                                color: Colors.blue.shade100,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Icon(
+                                                _typeIcons[type] ??
+                                                    Typicons.link,
+                                                size: 24,
+                                                color:
+                                                    _typeColors[type] ??
+                                                    Colors.blue,
+                                              ),
+                                            );
+                                          },
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -10160,6 +10241,7 @@ class _MenuScreenState extends State<MenuScreen> {
       );
     }
   }
+
   void _showSnackbar(String title, String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -10170,6 +10252,7 @@ class _MenuScreenState extends State<MenuScreen> {
       ),
     );
   }
+
   void _showAddCategoryBottomSheet() {
     WoltModalSheet.show<void>(
       context: context,
@@ -10214,10 +10297,7 @@ class _MenuScreenState extends State<MenuScreen> {
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'افزودن دسته‌بندی منو',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -10246,6 +10326,7 @@ class _MenuScreenState extends State<MenuScreen> {
       },
     );
   }
+
   // void _showAddCategoryBottomSheet() {
   //   final TextEditingController nameController = TextEditingController();
   //
@@ -10409,6 +10490,7 @@ class _MenuScreenState extends State<MenuScreen> {
       );
     }
   }
+
   void _showEditCategoryBottomSheet(Map<String, dynamic> category) {
     WoltModalSheet.show<void>(
       context: context,
@@ -10453,10 +10535,7 @@ class _MenuScreenState extends State<MenuScreen> {
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'ویرایش دسته‌بندی منو',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -10473,11 +10552,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       category: category,
                       primaryColor: Colors.blue,
                       onSave: (name, isActive) async {
-                        await _updateCategory(
-                          category['id'],
-                          name,
-                          isActive,
-                        );
+                        await _updateCategory(category['id'], name, isActive);
                       },
                       onDelete: () async {
                         await _deleteCategory(category['id']);
@@ -10492,6 +10567,7 @@ class _MenuScreenState extends State<MenuScreen> {
       },
     );
   }
+
   // void _showEditCategoryBottomSheet(Map<String, dynamic> category) {
   //   final TextEditingController nameController = TextEditingController(
   //     text: category['name_fa'] ?? '',
@@ -10651,10 +10727,10 @@ class _MenuScreenState extends State<MenuScreen> {
   // }
 
   Future<void> _updateCategory(
-      String documentId,
-      String name,
-      bool isActive,
-      ) async {
+    String documentId,
+    String name,
+    bool isActive,
+  ) async {
     setState(() {
       _isLoading = true;
     });
@@ -10774,90 +10850,90 @@ class _MenuScreenState extends State<MenuScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _categories.isEmpty
           ? const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Typicons.menu, size: 80, color: Colors.grey),
-            SizedBox(height: 16),
-            Text(
-              'هیچ دسته‌بندی منویی ندارید',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'روی دکمه + پایین صفحه کلیک کنید',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-      )
-          : ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _categories.length,
-        itemBuilder: (context, index) {
-          final category = _categories[index];
-          final isActive = category['is_active'] ?? false;
-
-          return Card(
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: isActive
-                  ? BorderSide(color: Colors.green.shade300, width: 2)
-                  : BorderSide(color: Colors.red.shade300, width: 2),
-            ),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: isActive
-                    ? Colors.green.shade100
-                    : Colors.red.shade100,
-                child: Icon(
-                  Typicons.menu,
-                  color: isActive ? Colors.green : Colors.red,
-                  size: 20,
-                ),
-              ),
-              title: Text(
-                category['name_fa'] ?? '',
-                style: TextStyle(
-                  fontWeight: isActive
-                      ? FontWeight.bold
-                      : FontWeight.normal,
-                ),
-              ),
-              subtitle: Text(
-                isActive ? 'فعال ✅' : 'غیرفعال ❌',
-                style: TextStyle(
-                  color: isActive ? Colors.green : Colors.red,
-                ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton(
-                    icon: const Icon(
-                      Typicons.th_list,
-                      color: Colors.blue,
-                    ),
-                    onPressed: () => _goToItems(category),
-                    tooltip: 'مشاهده آیتم‌ها',
+                  Icon(Typicons.menu, size: 80, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text(
+                    'هیچ دسته‌بندی منویی ندارید',
+                    style: TextStyle(fontSize: 18, color: Colors.grey),
                   ),
-                  IconButton(
-                    icon: const Icon(
-                      Typicons.pencil,
-                      color: Colors.orange,
-                    ),
-                    onPressed: () =>
-                        _showEditCategoryBottomSheet(category),
-                    tooltip: 'ویرایش',
+                  SizedBox(height: 8),
+                  Text(
+                    'روی دکمه + پایین صفحه کلیک کنید',
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
                   ),
                 ],
               ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _categories.length,
+              itemBuilder: (context, index) {
+                final category = _categories[index];
+                final isActive = category['is_active'] ?? false;
+
+                return Card(
+                  elevation: 2,
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: isActive
+                        ? BorderSide(color: Colors.green.shade300, width: 2)
+                        : BorderSide(color: Colors.red.shade300, width: 2),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: isActive
+                          ? Colors.green.shade100
+                          : Colors.red.shade100,
+                      child: Icon(
+                        Typicons.menu,
+                        color: isActive ? Colors.green : Colors.red,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      category['name_fa'] ?? '',
+                      style: TextStyle(
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: Text(
+                      isActive ? 'فعال ✅' : 'غیرفعال ❌',
+                      style: TextStyle(
+                        color: isActive ? Colors.green : Colors.red,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Typicons.th_list,
+                            color: Colors.blue,
+                          ),
+                          onPressed: () => _goToItems(category),
+                          tooltip: 'مشاهده آیتم‌ها',
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Typicons.pencil,
+                            color: Colors.orange,
+                          ),
+                          onPressed: () =>
+                              _showEditCategoryBottomSheet(category),
+                          tooltip: 'ویرایش',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddCategoryBottomSheet,
         backgroundColor: Colors.blue.shade700,
@@ -10911,6 +10987,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       );
     }
   }
+
   void _showAddCategoryBottomSheet() {
     WoltModalSheet.show<void>(
       context: context,
@@ -10955,10 +11032,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'افزودن دسته‌بندی نمونه کار',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -10987,6 +11061,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       },
     );
   }
+
   // void _showAddCategoryBottomSheet() {
   //   final TextEditingController nameController = TextEditingController();
   //
@@ -11116,7 +11191,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     );
   }
 
-
   Future<void> _createCategory(String name) async {
     setState(() {
       _isLoading = true;
@@ -11161,6 +11235,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       );
     }
   }
+
   void _showEditCategoryBottomSheet(Map<String, dynamic> category) {
     WoltModalSheet.show<void>(
       context: context,
@@ -11205,10 +11280,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'ویرایش دسته‌بندی نمونه کار',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -11225,11 +11297,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                       category: category,
                       primaryColor: Colors.purple,
                       onSave: (name, isActive) async {
-                        await _updateCategory(
-                          category['id'],
-                          name,
-                          isActive,
-                        );
+                        await _updateCategory(category['id'], name, isActive);
                       },
                       onDelete: () async {
                         await _deleteCategory(category['id']);
@@ -11244,6 +11312,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       },
     );
   }
+
   // void _showEditCategoryBottomSheet(Map<String, dynamic> category) {
   //   final TextEditingController nameController = TextEditingController(
   //     text: category['name_fa'] ?? '',
@@ -11403,10 +11472,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   // }
 
   Future<void> _updateCategory(
-      String documentId,
-      String name,
-      bool isActive,
-      ) async {
+    String documentId,
+    String name,
+    bool isActive,
+  ) async {
     setState(() {
       _isLoading = true;
     });
@@ -11526,90 +11595,90 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _categories.isEmpty
           ? const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Typicons.briefcase, size: 80, color: Colors.grey),
-            SizedBox(height: 16),
-            Text(
-              'هیچ دسته‌بندی نمونه کاری ندارید',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'روی دکمه + پایین صفحه کلیک کنید',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-      )
-          : ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _categories.length,
-        itemBuilder: (context, index) {
-          final category = _categories[index];
-          final isActive = category['is_active'] ?? false;
-
-          return Card(
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: isActive
-                  ? BorderSide(color: Colors.green.shade300, width: 2)
-                  : BorderSide(color: Colors.red.shade300, width: 2),
-            ),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: isActive
-                    ? Colors.green.shade100
-                    : Colors.red.shade100,
-                child: Icon(
-                  Typicons.briefcase,
-                  color: isActive ? Colors.green : Colors.red,
-                  size: 20,
-                ),
-              ),
-              title: Text(
-                category['name_fa'] ?? '',
-                style: TextStyle(
-                  fontWeight: isActive
-                      ? FontWeight.bold
-                      : FontWeight.normal,
-                ),
-              ),
-              subtitle: Text(
-                isActive ? 'فعال ✅' : 'غیرفعال ❌',
-                style: TextStyle(
-                  color: isActive ? Colors.green : Colors.red,
-                ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  IconButton(
-                    icon: const Icon(
-                      Typicons.th_list,
-                      color: Colors.purple,
-                    ),
-                    onPressed: () => _goToItems(category),
-                    tooltip: 'مشاهده آیتم‌ها',
+                  Icon(Typicons.briefcase, size: 80, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text(
+                    'هیچ دسته‌بندی نمونه کاری ندارید',
+                    style: TextStyle(fontSize: 18, color: Colors.grey),
                   ),
-                  IconButton(
-                    icon: const Icon(
-                      Typicons.pencil,
-                      color: Colors.orange,
-                    ),
-                    onPressed: () =>
-                        _showEditCategoryBottomSheet(category),
-                    tooltip: 'ویرایش',
+                  SizedBox(height: 8),
+                  Text(
+                    'روی دکمه + پایین صفحه کلیک کنید',
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
                   ),
                 ],
               ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _categories.length,
+              itemBuilder: (context, index) {
+                final category = _categories[index];
+                final isActive = category['is_active'] ?? false;
+
+                return Card(
+                  elevation: 2,
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: isActive
+                        ? BorderSide(color: Colors.green.shade300, width: 2)
+                        : BorderSide(color: Colors.red.shade300, width: 2),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: isActive
+                          ? Colors.green.shade100
+                          : Colors.red.shade100,
+                      child: Icon(
+                        Typicons.briefcase,
+                        color: isActive ? Colors.green : Colors.red,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      category['name_fa'] ?? '',
+                      style: TextStyle(
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: Text(
+                      isActive ? 'فعال ✅' : 'غیرفعال ❌',
+                      style: TextStyle(
+                        color: isActive ? Colors.green : Colors.red,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Typicons.th_list,
+                            color: Colors.purple,
+                          ),
+                          onPressed: () => _goToItems(category),
+                          tooltip: 'مشاهده آیتم‌ها',
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Typicons.pencil,
+                            color: Colors.orange,
+                          ),
+                          onPressed: () =>
+                              _showEditCategoryBottomSheet(category),
+                          tooltip: 'ویرایش',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddCategoryBottomSheet,
         backgroundColor: Colors.purple.shade700,
@@ -11804,23 +11873,24 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
                       isMenu: isMenu,
                       primaryColor: primaryColor,
                       uploadFolder: widget.type,
-                      onSave: ({
-                        required String title,
-                        required String description,
-                        required String imageUrl,
-                        required String price,
-                        required String clickUrl,
-                        required bool isActive,
-                      }) async {
-                        await _createItem(
-                          title: title,
-                          description: description,
-                          imageUrl: imageUrl,
-                          price: price,
-                          clickUrl: clickUrl,
-                          isActive: isActive,
-                        );
-                      },
+                      onSave:
+                          ({
+                            required String title,
+                            required String description,
+                            required String imageUrl,
+                            required String price,
+                            required String clickUrl,
+                            required bool isActive,
+                          }) async {
+                            await _createItem(
+                              title: title,
+                              description: description,
+                              imageUrl: imageUrl,
+                              price: price,
+                              clickUrl: clickUrl,
+                              isActive: isActive,
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -11831,6 +11901,7 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
       },
     );
   }
+
   // void _showAddItemBottomSheet() {
   //   final TextEditingController titleController = TextEditingController();
   //   final TextEditingController descriptionController = TextEditingController();
@@ -12105,10 +12176,7 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'ویرایش آیتم',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -12126,24 +12194,25 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
                       isMenu: isMenu,
                       primaryColor: primaryColor,
                       uploadFolder: widget.type,
-                      onSave: ({
-                        required String title,
-                        String? description,
-                        String? imageUrl,
-                        String? price,
-                        String? clickUrl,
-                        required bool isActive,
-                      }) async {
-                        await _updateItem(
-                          documentId: item['id'],
-                          title: title,
-                          description: description,
-                          imageUrl: imageUrl,
-                          price: price,
-                          clickUrl: clickUrl,
-                          isActive: isActive,
-                        );
-                      },
+                      onSave:
+                          ({
+                            required String title,
+                            String? description,
+                            String? imageUrl,
+                            String? price,
+                            String? clickUrl,
+                            required bool isActive,
+                          }) async {
+                            await _updateItem(
+                              documentId: item['id'],
+                              title: title,
+                              description: description,
+                              imageUrl: imageUrl,
+                              price: price,
+                              clickUrl: clickUrl,
+                              isActive: isActive,
+                            );
+                          },
                       onDelete: () async {
                         await _deleteItem(item['id']);
                       },
@@ -12157,6 +12226,7 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
       },
     );
   }
+
   // void _showEditItemBottomSheet(Map<String, dynamic> item) {
   //   final TextEditingController titleController = TextEditingController(
   //     text: item['title'] ?? '',
@@ -12619,162 +12689,162 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
           ? Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isMenu ? Typicons.menu : Typicons.briefcase,
-              size: 80,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'هیچ آیتمی در این دسته‌بندی وجود ندارد',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'روی دکمه + پایین صفحه کلیک کنید',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-      )
-          : ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        itemBuilder: (context, index) {
-          final item = _items[index];
-          final isActive = item['is_active'] ?? false;
-          final hasImage =
-              item['image_url'] != null && item['image_url']!.isNotEmpty;
-          final hasDescription =
-              item['description'] != null &&
-                  item['description']!.isNotEmpty;
-          final hasPrice =
-              item['price'] != null && item['price']!.isNotEmpty;
-          final hasClickUrl =
-              item['click_url'] != null && item['click_url']!.isNotEmpty;
-
-          return Card(
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: isActive
-                  ? BorderSide(color: Colors.green.shade300, width: 2)
-                  : BorderSide(color: Colors.red.shade300, width: 2),
-            ),
-            child: ListTile(
-              leading: hasImage
-                  ? ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  item['image_url']!,
-                  height: 50,
-                  width: 50,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 50,
-                      width: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        isMenu ? Typicons.menu : Typicons.briefcase,
-                        color: Colors.grey,
-                      ),
-                    );
-                  },
-                ),
-              )
-                  : Container(
-                height: 50,
-                width: 50,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  isMenu ? Typicons.menu : Typicons.briefcase,
-                  color: Colors.grey,
-                ),
-              ),
-              title: Text(
-                item['title'] ?? 'بدون عنوان',
-                style: TextStyle(
-                  fontWeight: isActive
-                      ? FontWeight.bold
-                      : FontWeight.normal,
-                ),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (hasDescription)
-                    Text(
-                      item['description']!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  if (hasPrice)
-                    Text(
-                      '💰 ${item['price']}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  if (hasClickUrl)
-                    GestureDetector(
-                      onTap: () => _launchUrl(item['click_url']!),
-                      child: Text(
-                        '🔗 ${item['click_url']}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.blue,
-                          decoration: TextDecoration.underline,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                  Icon(
+                    isMenu ? Typicons.menu : Typicons.briefcase,
+                    size: 80,
+                    color: Colors.grey,
+                  ),
+                  const SizedBox(height: 16),
                   Text(
-                    isActive ? 'فعال ✅' : 'غیرفعال ❌',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isActive ? Colors.green : Colors.red,
-                    ),
+                    'هیچ آیتمی در این دسته‌بندی وجود ندارد',
+                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'روی دکمه + پایین صفحه کلیک کنید',
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
                   ),
                 ],
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasClickUrl)
-                    IconButton(
-                      icon: const Icon(Typicons.link, color: Colors.blue),
-                      onPressed: () => _launchUrl(item['click_url']!),
-                      tooltip: 'باز کردن لینک',
-                    ),
-                  IconButton(
-                    icon: const Icon(
-                      Typicons.pencil,
-                      color: Colors.orange,
-                    ),
-                    onPressed: () => _showEditItemBottomSheet(item),
-                    tooltip: 'ویرایش',
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                final isActive = item['is_active'] ?? false;
+                final hasImage =
+                    item['image_url'] != null && item['image_url']!.isNotEmpty;
+                final hasDescription =
+                    item['description'] != null &&
+                    item['description']!.isNotEmpty;
+                final hasPrice =
+                    item['price'] != null && item['price']!.isNotEmpty;
+                final hasClickUrl =
+                    item['click_url'] != null && item['click_url']!.isNotEmpty;
+
+                return Card(
+                  elevation: 2,
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: isActive
+                        ? BorderSide(color: Colors.green.shade300, width: 2)
+                        : BorderSide(color: Colors.red.shade300, width: 2),
                   ),
-                ],
-              ),
+                  child: ListTile(
+                    leading: hasImage
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              item['image_url']!,
+                              height: 50,
+                              width: 50,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  height: 50,
+                                  width: 50,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade200,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    isMenu ? Typicons.menu : Typicons.briefcase,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              },
+                            ),
+                          )
+                        : Container(
+                            height: 50,
+                            width: 50,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              isMenu ? Typicons.menu : Typicons.briefcase,
+                              color: Colors.grey,
+                            ),
+                          ),
+                    title: Text(
+                      item['title'] ?? 'بدون عنوان',
+                      style: TextStyle(
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (hasDescription)
+                          Text(
+                            item['description']!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        if (hasPrice)
+                          Text(
+                            '💰 ${item['price']}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.green,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        if (hasClickUrl)
+                          GestureDetector(
+                            onTap: () => _launchUrl(item['click_url']!),
+                            child: Text(
+                              '🔗 ${item['click_url']}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.blue,
+                                decoration: TextDecoration.underline,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        Text(
+                          isActive ? 'فعال ✅' : 'غیرفعال ❌',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isActive ? Colors.green : Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasClickUrl)
+                          IconButton(
+                            icon: const Icon(Typicons.link, color: Colors.blue),
+                            onPressed: () => _launchUrl(item['click_url']!),
+                            tooltip: 'باز کردن لینک',
+                          ),
+                        IconButton(
+                          icon: const Icon(
+                            Typicons.pencil,
+                            color: Colors.orange,
+                          ),
+                          onPressed: () => _showEditItemBottomSheet(item),
+                          tooltip: 'ویرایش',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddItemBottomSheet,
         backgroundColor: primaryColor,
@@ -12783,8 +12853,6 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
     );
   }
 }
-
-
 
 class _ImagePickerField extends StatelessWidget {
   final String? currentImageUrl;
@@ -12809,13 +12877,23 @@ class _ImagePickerField extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('🖼️ تصویر', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text(
+                '🖼️ تصویر',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               const Spacer(),
               if (hasImage)
                 TextButton.icon(
                   onPressed: onImageDeleted,
-                  icon: const Icon(Icons.delete_outline, color: Colors.red, size: 16),
-                  label: const Text('حذف عکس', style: TextStyle(color: Colors.red, fontSize: 12)),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.red,
+                    size: 16,
+                  ),
+                  label: const Text(
+                    'حذف عکس',
+                    style: TextStyle(color: Colors.red, fontSize: 12),
+                  ),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: Size.zero,
@@ -12836,7 +12914,9 @@ class _ImagePickerField extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            hasImage ? '✅ عکس انتخاب شده است - برای تغییر کلیک کنید' : 'برای انتخاب تصویر کلیک کنید',
+            hasImage
+                ? '✅ عکس انتخاب شده است - برای تغییر کلیک کنید'
+                : 'برای انتخاب تصویر کلیک کنید',
             style: TextStyle(
               fontSize: 11,
               color: hasImage ? Colors.green.shade700 : Colors.grey.shade600,
@@ -12848,19 +12928,19 @@ class _ImagePickerField extends StatelessWidget {
   }
 }
 
-
 class AddItemForm extends StatefulWidget {
   final bool isMenu;
   final Color primaryColor;
   final String uploadFolder;
   final Future<void> Function({
-  required String title,
-  required String description,
-  required String imageUrl,
-  required String price,
-  required String clickUrl,
-  required bool isActive,
-  }) onSave;
+    required String title,
+    required String description,
+    required String imageUrl,
+    required String price,
+    required String clickUrl,
+    required bool isActive,
+  })
+  onSave;
 
   const AddItemForm({
     super.key,
@@ -12960,9 +13040,12 @@ class _AddItemFormState extends State<AddItemForm> {
         ),
         const SizedBox(height: 12),
         _ImagePickerField(
-          currentImageUrl: imageUrlController.text.isNotEmpty ? imageUrlController.text : null,
+          currentImageUrl: imageUrlController.text.isNotEmpty
+              ? imageUrlController.text
+              : null,
           uploadFolder: widget.uploadFolder,
-          onImageUploaded: (url) => setState(() => imageUrlController.text = url),
+          onImageUploaded: (url) =>
+              setState(() => imageUrlController.text = url),
           onImageDeleted: () => setState(() => imageUrlController.clear()),
         ),
         const SizedBox(height: 12),
@@ -13008,7 +13091,9 @@ class _AddItemFormState extends State<AddItemForm> {
             style: ElevatedButton.styleFrom(
               backgroundColor: widget.primaryColor,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('ذخیره آیتم', style: TextStyle(fontSize: 16)),
           ),
@@ -13018,19 +13103,21 @@ class _AddItemFormState extends State<AddItemForm> {
     );
   }
 }
+
 class EditItemForm extends StatefulWidget {
   final Map<String, dynamic> item;
   final bool isMenu;
   final Color primaryColor;
   final String uploadFolder;
   final Future<void> Function({
-  required String title,
-  String? description,
-  String? imageUrl,
-  String? price,
-  String? clickUrl,
-  required bool isActive,
-  }) onSave;
+    required String title,
+    String? description,
+    String? imageUrl,
+    String? price,
+    String? clickUrl,
+    required bool isActive,
+  })
+  onSave;
   final Future<void> Function() onDelete;
 
   const EditItemForm({
@@ -13059,10 +13146,16 @@ class _EditItemFormState extends State<EditItemForm> {
   void initState() {
     super.initState();
     titleController = TextEditingController(text: widget.item['title'] ?? '');
-    descriptionController = TextEditingController(text: widget.item['description'] ?? '');
-    imageUrlController = TextEditingController(text: widget.item['image_url'] ?? '');
+    descriptionController = TextEditingController(
+      text: widget.item['description'] ?? '',
+    );
+    imageUrlController = TextEditingController(
+      text: widget.item['image_url'] ?? '',
+    );
     priceController = TextEditingController(text: widget.item['price'] ?? '');
-    clickUrlController = TextEditingController(text: widget.item['click_url'] ?? '');
+    clickUrlController = TextEditingController(
+      text: widget.item['click_url'] ?? '',
+    );
     isActive = widget.item['is_active'] ?? false;
   }
 
@@ -13140,9 +13233,12 @@ class _EditItemFormState extends State<EditItemForm> {
         ),
         const SizedBox(height: 12),
         _ImagePickerField(
-          currentImageUrl: imageUrlController.text.isNotEmpty ? imageUrlController.text : null,
+          currentImageUrl: imageUrlController.text.isNotEmpty
+              ? imageUrlController.text
+              : null,
           uploadFolder: widget.uploadFolder,
-          onImageUploaded: (url) => setState(() => imageUrlController.text = url),
+          onImageUploaded: (url) =>
+              setState(() => imageUrlController.text = url),
           onImageDeleted: () => setState(() => imageUrlController.clear()),
         ),
         const SizedBox(height: 12),
@@ -13183,7 +13279,9 @@ class _EditItemFormState extends State<EditItemForm> {
               child: ElevatedButton(
                 onPressed: _handleSave,
                 style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('ذخیره تغییرات'),
               ),
@@ -13195,7 +13293,9 @@ class _EditItemFormState extends State<EditItemForm> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('حذف'),
               ),
@@ -13207,8 +13307,6 @@ class _EditItemFormState extends State<EditItemForm> {
     );
   }
 }
-
-
 
 class AddCategoryForm extends StatefulWidget {
   final String hintText;
@@ -13284,7 +13382,9 @@ class _AddCategoryFormState extends State<AddCategoryForm> {
             style: ElevatedButton.styleFrom(
               backgroundColor: widget.primaryColor,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('افزودن', style: TextStyle(fontSize: 16)),
           ),
@@ -13294,7 +13394,6 @@ class _AddCategoryFormState extends State<AddCategoryForm> {
     );
   }
 }
-
 
 class EditCategoryForm extends StatefulWidget {
   final Map<String, dynamic> category;
@@ -13321,7 +13420,9 @@ class _EditCategoryFormState extends State<EditCategoryForm> {
   @override
   void initState() {
     super.initState();
-    nameController = TextEditingController(text: widget.category['name_fa'] ?? '');
+    nameController = TextEditingController(
+      text: widget.category['name_fa'] ?? '',
+    );
     isActive = widget.category['is_active'] ?? false;
   }
 
@@ -13385,7 +13486,9 @@ class _EditCategoryFormState extends State<EditCategoryForm> {
               child: ElevatedButton(
                 onPressed: _handleSave,
                 style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('ذخیره تغییرات'),
               ),
@@ -13397,7 +13500,9 @@ class _EditCategoryFormState extends State<EditCategoryForm> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('حذف'),
               ),
@@ -13410,16 +13515,16 @@ class _EditCategoryFormState extends State<EditCategoryForm> {
   }
 }
 
-
 class CreateBankCardForm extends StatefulWidget {
   final Map<String, dynamic> bank;
   final int existingCount;
   final String initialFullname;
   final Future<void> Function({
-  required String cardNumber,
-  required String shabaNumber,
-  required String fullname,
-  }) onSave;
+    required String cardNumber,
+    required String shabaNumber,
+    required String fullname,
+  })
+  onSave;
 
   const CreateBankCardForm({
     super.key,
@@ -13472,7 +13577,11 @@ class _CreateBankCardFormState extends State<CreateBankCardForm> {
 
     setState(() => _isSaving = true);
     Navigator.pop(context);
-    await widget.onSave(cardNumber: cardNumber, shabaNumber: shaba, fullname: fullname);
+    await widget.onSave(
+      cardNumber: cardNumber,
+      shabaNumber: shaba,
+      fullname: fullname,
+    );
   }
 
   @override
@@ -13531,7 +13640,9 @@ class _CreateBankCardFormState extends State<CreateBankCardForm> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.amber,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('افزودن کارت', style: TextStyle(fontSize: 16)),
           ),
@@ -13542,14 +13653,14 @@ class _CreateBankCardFormState extends State<CreateBankCardForm> {
   }
 }
 
-
 class EditBankCardForm extends StatefulWidget {
   final Map<String, dynamic> card;
   final Future<void> Function({
-  required String cardNumber,
-  required String shabaNumber,
-  required String fullname,
-  }) onSave;
+    required String cardNumber,
+    required String shabaNumber,
+    required String fullname,
+  })
+  onSave;
   final Future<void> Function() onDelete;
 
   const EditBankCardForm({
@@ -13571,9 +13682,15 @@ class _EditBankCardFormState extends State<EditBankCardForm> {
   @override
   void initState() {
     super.initState();
-    cardNumberController = TextEditingController(text: widget.card['card_number'] ?? '');
-    shabaController = TextEditingController(text: widget.card['shaba_number'] ?? '');
-    fullnameController = TextEditingController(text: widget.card['fullname'] ?? '');
+    cardNumberController = TextEditingController(
+      text: widget.card['card_number'] ?? '',
+    );
+    shabaController = TextEditingController(
+      text: widget.card['shaba_number'] ?? '',
+    );
+    fullnameController = TextEditingController(
+      text: widget.card['fullname'] ?? '',
+    );
   }
 
   @override
@@ -13588,7 +13705,10 @@ class _EditBankCardFormState extends State<EditBankCardForm> {
     final cardNumber = cardNumberController.text.trim();
     if (cardNumber.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('خطا: لطفاً شماره کارت را وارد کنید'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('خطا: لطفاً شماره کارت را وارد کنید'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
@@ -13646,7 +13766,9 @@ class _EditBankCardFormState extends State<EditBankCardForm> {
               child: ElevatedButton(
                 onPressed: _handleSave,
                 style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('ذخیره تغییرات'),
               ),
@@ -13658,7 +13780,9 @@ class _EditBankCardFormState extends State<EditBankCardForm> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('حذف'),
               ),
@@ -13671,17 +13795,17 @@ class _EditBankCardFormState extends State<EditBankCardForm> {
   }
 }
 
-
 class CreateLinkForm extends StatefulWidget {
   final Map<String, dynamic> category;
   final int existingCount;
   final String typeLabel;
   final Future<bool> Function() checkArvanConfig;
   final Future<void> Function({
-  required String nameFa,
-  required String linkUrl,
-  required String iconUrl,
-  }) onSave;
+    required String nameFa,
+    required String linkUrl,
+    required String iconUrl,
+  })
+  onSave;
 
   const CreateLinkForm({
     super.key,
@@ -13741,17 +13865,28 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
 
     if (newName.isEmpty) return _showError('لطفاً نام فارسی را وارد کنید');
     if (newLink.isEmpty) return _showError('لطفاً آدرس لینک را وارد کنید');
-    if (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isEmpty) {
+    if (isCustom &&
+        useCustomImage &&
+        hasArvanConfig &&
+        uploadedImageUrl.isEmpty) {
       return _showError('لطفاً عکس را آپلود کنید');
     }
 
-    final finalImageUrl = (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isNotEmpty)
+    final finalImageUrl =
+        (isCustom &&
+            useCustomImage &&
+            hasArvanConfig &&
+            uploadedImageUrl.isNotEmpty)
         ? uploadedImageUrl
         : (widget.category['icon_url'] ?? '');
 
     setState(() => _isSaving = true);
     Navigator.pop(context);
-    await widget.onSave(nameFa: newName, linkUrl: newLink, iconUrl: finalImageUrl);
+    await widget.onSave(
+      nameFa: newName,
+      linkUrl: newLink,
+      iconUrl: finalImageUrl,
+    );
   }
 
   @override
@@ -13763,13 +13898,18 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(8),
+          ),
           child: Row(
             children: [
               const Icon(Icons.info_outline, size: 16, color: Colors.blue),
               const SizedBox(width: 8),
-              Text('تعداد لینک‌های ساخته شده: ${widget.existingCount}',
-                  style: const TextStyle(fontSize: 12, color: Colors.blue)),
+              Text(
+                'تعداد لینک‌های ساخته شده: ${widget.existingCount}',
+                style: const TextStyle(fontSize: 12, color: Colors.blue),
+              ),
             ],
           ),
         ),
@@ -13778,9 +13918,15 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: hasArvanConfig ? Colors.blue.shade50 : Colors.grey.shade100,
+              color: hasArvanConfig
+                  ? Colors.blue.shade50
+                  : Colors.grey.shade100,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: hasArvanConfig ? Colors.blue.shade200 : Colors.grey.shade300),
+              border: Border.all(
+                color: hasArvanConfig
+                    ? Colors.blue.shade200
+                    : Colors.grey.shade300,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -13788,20 +13934,30 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
                 Row(
                   children: [
                     Icon(
-                      hasArvanConfig ? (useCustomImage ? Icons.check_circle : Icons.cancel) : Icons.warning,
-                      color: hasArvanConfig ? (useCustomImage ? Colors.green : Colors.grey) : Colors.orange,
+                      hasArvanConfig
+                          ? (useCustomImage ? Icons.check_circle : Icons.cancel)
+                          : Icons.warning,
+                      color: hasArvanConfig
+                          ? (useCustomImage ? Colors.green : Colors.grey)
+                          : Colors.orange,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        hasArvanConfig ? 'آپلود عکس شخصی روی Arvan Cloud' : '⚠️ تنظیمات Arvan یافت نشد',
+                        hasArvanConfig
+                            ? 'آپلود عکس شخصی روی Arvan Cloud'
+                            : '⚠️ تنظیمات Arvan یافت نشد',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: hasArvanConfig
-                              ? (useCustomImage ? FontWeight.bold : FontWeight.normal)
+                              ? (useCustomImage
+                                    ? FontWeight.bold
+                                    : FontWeight.normal)
                               : FontWeight.normal,
                           color: hasArvanConfig
-                              ? (useCustomImage ? Colors.green.shade700 : Colors.grey.shade700)
+                              ? (useCustomImage
+                                    ? Colors.green.shade700
+                                    : Colors.grey.shade700)
                               : Colors.orange.shade700,
                         ),
                       ),
@@ -13813,7 +13969,10 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('فعال کردن آپلود عکس', style: TextStyle(fontSize: 13)),
+                      const Text(
+                        'فعال کردن آپلود عکس',
+                        style: TextStyle(fontSize: 13),
+                      ),
                       Switch(
                         value: useCustomImage,
                         onChanged: (value) {
@@ -13842,12 +14001,17 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('🖼️ انتخاب عکس از دستگاه',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const Text(
+                    '🖼️ انتخاب عکس از دستگاه',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
                   const SizedBox(height: 8),
                   ImagePickerWithUpload(
-                    initialImageUrl: uploadedImageUrl.isNotEmpty ? uploadedImageUrl : null,
-                    onImageUploaded: (url) => setState(() => uploadedImageUrl = url),
+                    initialImageUrl: uploadedImageUrl.isNotEmpty
+                        ? uploadedImageUrl
+                        : null,
+                    onImageUploaded: (url) =>
+                        setState(() => uploadedImageUrl = url),
                     width: 120,
                     height: 120,
                     fit: BoxFit.cover,
@@ -13855,14 +14019,21 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
                     uploadFolder: 'custom_links',
                   ),
                   const SizedBox(height: 4),
-                  Text('برای انتخاب یا آپلود عکس کلیک کنید',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                  Text(
+                    'برای انتخاب یا آپلود عکس کلیک کنید',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                  ),
                   if (uploadedImageUrl.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('✅ عکس آپلود شد',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.green.shade700, fontWeight: FontWeight.bold)),
+                      child: Text(
+                        '✅ عکس آپلود شد',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.green.shade700,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -13903,7 +14074,10 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
             children: [
               const Icon(Icons.label_outline, size: 16, color: Colors.grey),
               const SizedBox(width: 8),
-              Text('نوع: ${widget.typeLabel}', style: const TextStyle(fontSize: 14, color: Colors.grey)),
+              Text(
+                'نوع: ${widget.typeLabel}',
+                style: const TextStyle(fontSize: 14, color: Colors.grey),
+              ),
             ],
           ),
         ),
@@ -13916,7 +14090,9 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blue,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('ایجاد لینک', style: TextStyle(fontSize: 16)),
           ),
@@ -13927,16 +14103,16 @@ class _CreateLinkFormState extends State<CreateLinkForm> {
   }
 }
 
-
 class EditLinkForm extends StatefulWidget {
   final Map<String, dynamic> link;
   final String defaultCustomIconUrl;
   final Future<bool> Function() checkArvanConfig;
   final Future<void> Function({
-  required String nameFa,
-  required String linkUrl,
-  required String iconUrl,
-  }) onSave;
+    required String nameFa,
+    required String linkUrl,
+    required String iconUrl,
+  })
+  onSave;
   final Future<void> Function() onDelete;
 
   const EditLinkForm({
@@ -14000,16 +14176,27 @@ class _EditLinkFormState extends State<EditLinkForm> {
 
     if (newName.isEmpty) return _showError('لطفاً نام فارسی را وارد کنید');
     if (newLink.isEmpty) return _showError('لطفاً آدرس لینک را وارد کنید');
-    if (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isEmpty) {
+    if (isCustom &&
+        useCustomImage &&
+        hasArvanConfig &&
+        uploadedImageUrl.isEmpty) {
       return _showError('لطفاً عکس را آپلود کنید');
     }
 
-    final finalImageUrl = (isCustom && useCustomImage && hasArvanConfig && uploadedImageUrl.isNotEmpty)
+    final finalImageUrl =
+        (isCustom &&
+            useCustomImage &&
+            hasArvanConfig &&
+            uploadedImageUrl.isNotEmpty)
         ? uploadedImageUrl
         : (widget.link['icon_url'] ?? '');
 
     Navigator.pop(context);
-    await widget.onSave(nameFa: newName, linkUrl: newLink, iconUrl: finalImageUrl);
+    await widget.onSave(
+      nameFa: newName,
+      linkUrl: newLink,
+      iconUrl: finalImageUrl,
+    );
   }
 
   Future<void> _handleDelete() async {
@@ -14028,9 +14215,15 @@ class _EditLinkFormState extends State<EditLinkForm> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: hasArvanConfig ? Colors.blue.shade50 : Colors.grey.shade100,
+              color: hasArvanConfig
+                  ? Colors.blue.shade50
+                  : Colors.grey.shade100,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: hasArvanConfig ? Colors.blue.shade200 : Colors.grey.shade300),
+              border: Border.all(
+                color: hasArvanConfig
+                    ? Colors.blue.shade200
+                    : Colors.grey.shade300,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -14038,20 +14231,30 @@ class _EditLinkFormState extends State<EditLinkForm> {
                 Row(
                   children: [
                     Icon(
-                      hasArvanConfig ? (useCustomImage ? Icons.check_circle : Icons.cancel) : Icons.warning,
-                      color: hasArvanConfig ? (useCustomImage ? Colors.green : Colors.grey) : Colors.orange,
+                      hasArvanConfig
+                          ? (useCustomImage ? Icons.check_circle : Icons.cancel)
+                          : Icons.warning,
+                      color: hasArvanConfig
+                          ? (useCustomImage ? Colors.green : Colors.grey)
+                          : Colors.orange,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        hasArvanConfig ? 'آپلود عکس شخصی روی Arvan Cloud' : '⚠️ تنظیمات Arvan یافت نشد',
+                        hasArvanConfig
+                            ? 'آپلود عکس شخصی روی Arvan Cloud'
+                            : '⚠️ تنظیمات Arvan یافت نشد',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: hasArvanConfig
-                              ? (useCustomImage ? FontWeight.bold : FontWeight.normal)
+                              ? (useCustomImage
+                                    ? FontWeight.bold
+                                    : FontWeight.normal)
                               : FontWeight.normal,
                           color: hasArvanConfig
-                              ? (useCustomImage ? Colors.green.shade700 : Colors.grey.shade700)
+                              ? (useCustomImage
+                                    ? Colors.green.shade700
+                                    : Colors.grey.shade700)
                               : Colors.orange.shade700,
                         ),
                       ),
@@ -14063,15 +14266,19 @@ class _EditLinkFormState extends State<EditLinkForm> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('فعال کردن آپلود عکس', style: TextStyle(fontSize: 13)),
+                      const Text(
+                        'فعال کردن آپلود عکس',
+                        style: TextStyle(fontSize: 13),
+                      ),
                       // ✅ قبلاً این Switch بدون setState بود و اصلاً کار نمی‌کرد
                       Switch(
                         value: useCustomImage,
                         onChanged: (value) {
                           setState(() {
                             useCustomImage = value;
-                            uploadedImageUrl =
-                            value ? (widget.link['icon_url'] ?? '') : widget.defaultCustomIconUrl;
+                            uploadedImageUrl = value
+                                ? (widget.link['icon_url'] ?? '')
+                                : widget.defaultCustomIconUrl;
                           });
                         },
                         activeColor: Colors.green,
@@ -14094,12 +14301,17 @@ class _EditLinkFormState extends State<EditLinkForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('🖼️ انتخاب عکس از دستگاه',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const Text(
+                    '🖼️ انتخاب عکس از دستگاه',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
                   const SizedBox(height: 8),
                   ImagePickerWithUpload(
-                    initialImageUrl: uploadedImageUrl.isNotEmpty ? uploadedImageUrl : null,
-                    onImageUploaded: (url) => setState(() => uploadedImageUrl = url),
+                    initialImageUrl: uploadedImageUrl.isNotEmpty
+                        ? uploadedImageUrl
+                        : null,
+                    onImageUploaded: (url) =>
+                        setState(() => uploadedImageUrl = url),
                     width: 120,
                     height: 120,
                     fit: BoxFit.cover,
@@ -14107,14 +14319,21 @@ class _EditLinkFormState extends State<EditLinkForm> {
                     uploadFolder: 'custom_links',
                   ),
                   const SizedBox(height: 4),
-                  Text('برای انتخاب یا آپلود عکس کلیک کنید',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                  Text(
+                    'برای انتخاب یا آپلود عکس کلیک کنید',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                  ),
                   if (uploadedImageUrl.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('✅ عکس آپلود شد',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.green.shade700, fontWeight: FontWeight.bold)),
+                      child: Text(
+                        '✅ عکس آپلود شد',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.green.shade700,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -14150,9 +14369,16 @@ class _EditLinkFormState extends State<EditLinkForm> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.visibility_outlined, size: 16, color: Colors.grey),
+              const Icon(
+                Icons.visibility_outlined,
+                size: 16,
+                color: Colors.grey,
+              ),
               const SizedBox(width: 8),
-              Text('بازدید: ${widget.link['visit'] ?? 0}', style: const TextStyle(fontSize: 14, color: Colors.grey)),
+              Text(
+                'بازدید: ${widget.link['visit'] ?? 0}',
+                style: const TextStyle(fontSize: 14, color: Colors.grey),
+              ),
             ],
           ),
         ),
@@ -14163,7 +14389,9 @@ class _EditLinkFormState extends State<EditLinkForm> {
               child: ElevatedButton(
                 onPressed: _handleSave,
                 style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('ذخیره تغییرات'),
               ),
@@ -14175,7 +14403,9 @@ class _EditLinkFormState extends State<EditLinkForm> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: const Text('حذف'),
               ),
@@ -14187,13 +14417,6 @@ class _EditLinkFormState extends State<EditLinkForm> {
     );
   }
 }
-
-
-
-
-
-
-
 
 class WorkingHoursScreen extends StatefulWidget {
   const WorkingHoursScreen({super.key});
@@ -14315,7 +14538,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     super.dispose();
   }
 
-
   bool _hasDuplicateDays() {
     final Set<String> days = {};
     for (final hour in _workingHours) {
@@ -14353,13 +14575,19 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
       } else {
         print('📊 _checkAndLoadData: loading data...');
         await _loadData();
-        print('📊 _checkAndLoadData: _hasShownDeleteDialog = $_hasShownDeleteDialog');
-        print('📊 _checkAndLoadData: _hasDuplicateDays() = ${_hasDuplicateDays()}');
+        print(
+          '📊 _checkAndLoadData: _hasShownDeleteDialog = $_hasShownDeleteDialog',
+        );
+        print(
+          '📊 _checkAndLoadData: _hasDuplicateDays() = ${_hasDuplicateDays()}',
+        );
 
         // ✅ این خط رو حذف کن - دیگه ریست نکن
         // _hasShownDeleteDialog = false;
         if (_hasDuplicateDays() && !_hasShownDeleteDialog) {
-          print('📊 _checkAndLoadData: ✅ calling _showDeleteDuplicateDaysDialog');
+          print(
+            '📊 _checkAndLoadData: ✅ calling _showDeleteDuplicateDaysDialog',
+          );
           _showDeleteDuplicateDaysDialog();
         } else {
           print('📊 _checkAndLoadData: ❌ NOT calling dialog');
@@ -14377,7 +14605,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     }
     print('🔍 _checkAndLoadData: END');
   }
-
 
   Future<void> _showDeleteDuplicateDaysDialog() async {
     print('🔍 _showDeleteDuplicateDaysDialog: START');
@@ -14454,10 +14681,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'روزهای تکراری!',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -14483,7 +14707,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                         ),
                         const SizedBox(height: 12),
                         ...duplicateDays.map(
-                              (day) => Padding(
+                          (day) => Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Container(
                               padding: const EdgeInsets.all(10),
@@ -14522,11 +14746,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                           ),
                           child: const Row(
                             children: [
-                              Icon(
-                                Typicons.info,
-                                color: Colors.blue,
-                                size: 20,
-                              ),
+                              Icon(Typicons.info, color: Colors.blue, size: 20),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -14639,7 +14859,8 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
 
       final sortedHours = List<Map<String, dynamic>>.from(_workingHours)
         ..sort(
-              (a, b) => (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
+          (a, b) =>
+              (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
         );
 
       for (final hour in sortedHours) {
@@ -14681,8 +14902,12 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
         _isLoading = false;
       });
 
-      print('🔍 _showDeleteDuplicateDaysDialog: ✅ DELETION COMPLETE, _hasShownDeleteDialog = $_hasShownDeleteDialog');
-      print('🔍 _showDeleteDuplicateDaysDialog: NEW _workingHours length = ${_workingHours.length}');
+      print(
+        '🔍 _showDeleteDuplicateDaysDialog: ✅ DELETION COMPLETE, _hasShownDeleteDialog = $_hasShownDeleteDialog',
+      );
+      print(
+        '🔍 _showDeleteDuplicateDaysDialog: NEW _workingHours length = ${_workingHours.length}',
+      );
 
       // ✅ دیالوگ موفقیت رو نمایش بده
       await WoltModalSheet.show<void>(
@@ -14721,18 +14946,18 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                   ),
                 ),
                 child: const Center(
-                  child: Icon(Typicons.check_outline,
-                      size: 48, color: Colors.green),
+                  child: Icon(
+                    Typicons.check_outline,
+                    size: 48,
+                    color: Colors.green,
+                  ),
                 ),
               ),
               pageTitle: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                 child: Text(
                   '✅ حذف کامل شد!',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
               trailingNavBarWidget: IconButton(
@@ -14842,7 +15067,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
       );
 
       _showSnackbar('موفقیت', '✅ $deletedCount روز تکراری حذف شد');
-
     } catch (e) {
       print('❌ _showDeleteDuplicateDaysDialog: ERROR = $e');
       setState(() {
@@ -14886,18 +15110,18 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                   ),
                 ),
                 child: const Center(
-                  child: Icon(Typicons.cancel_circled,
-                      size: 48, color: Colors.red),
+                  child: Icon(
+                    Typicons.cancel_circled,
+                    size: 48,
+                    color: Colors.red,
+                  ),
                 ),
               ),
               pageTitle: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                 child: Text(
                   '❌ خطا در حذف',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
               trailingNavBarWidget: IconButton(
@@ -14955,7 +15179,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     print('🔍 _showDeleteDuplicateDaysDialog: END');
   }
 
-
   Future<void> _initializeWorkingHours() async {
     final confirm = await WoltModalSheet.show<bool>(
       context: context,
@@ -15000,10 +15223,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'فعال‌سازی ساعات کاری',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -15022,9 +15242,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                         const SizedBox(height: 8),
                         const Text(
                           'با فعال‌سازی ساعات کاری، تنظیمات پیش‌فرض برای ۷ روز هفته ایجاد می‌شود.',
-                          style: TextStyle(
-                            fontSize: 14,
-                          ),
+                          style: TextStyle(fontSize: 14),
                         ),
                         const SizedBox(height: 16),
                         Container(
@@ -15168,18 +15386,18 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                   ),
                 ),
                 child: const Center(
-                  child: Icon(Typicons.check_outline,
-                      size: 48, color: Colors.green),
+                  child: Icon(
+                    Typicons.check_outline,
+                    size: 48,
+                    color: Colors.green,
+                  ),
                 ),
               ),
               pageTitle: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                 child: Text(
                   '✅ فعال‌سازی کامل شد!',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
               trailingNavBarWidget: IconButton(
@@ -15335,18 +15553,18 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                   ),
                 ),
                 child: const Center(
-                  child: Icon(Typicons.cancel_circled,
-                      size: 48, color: Colors.red),
+                  child: Icon(
+                    Typicons.cancel_circled,
+                    size: 48,
+                    color: Colors.red,
+                  ),
                 ),
               ),
               pageTitle: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                 child: Text(
                   '❌ خطا در فعال‌سازی',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
               trailingNavBarWidget: IconButton(
@@ -15403,7 +15621,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     }
   }
 
-
   Future<void> _loadData() async {
     setState(() {
       _isLoading = true;
@@ -15425,7 +15642,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     }
   }
 
-
   Future<void> _loadWorkingHours() async {
     final hours = await AppwriteService.getWorkingHours(
       SharedPrefManager.userId,
@@ -15439,13 +15655,12 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     }
 
     hours.sort(
-          (a, b) => (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
+      (a, b) => (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
     );
     setState(() {
       _workingHours = hours;
     });
   }
-
 
   Future<void> _loadAppointments({bool reset = true}) async {
     if (reset) {
@@ -15481,7 +15696,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
       _isLoadingMore = false;
     });
   }
-
 
   Future<void> _loadMoreAppointments() async {
     if (_isLoadingMore || !_hasMoreData) return;
@@ -15549,9 +15763,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
     );
   }
 
-// ============================================================
-// فراخوانی
-// ============================================================
+  // ============================================================
+  // فراخوانی
+  // ============================================================
   void _showEditBottomSheet(Map<String, dynamic> hour) {
     showModalBottomSheet(
       context: context,
@@ -15583,6 +15797,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
       },
     );
   }
+
   // void _showEditBottomSheet(Map<String, dynamic> hour) {
   //   final TextEditingController startController = TextEditingController(
   //     text: hour['start_time'] ?? '09:00',
@@ -15901,10 +16116,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'ویرایش زمان نوبت',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -15950,9 +16162,11 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                               final end = endController.text.trim();
 
                               if (start.isEmpty || end.isEmpty) {
-                                _showSnackbar('خطا',
-                                    'لطفاً ساعت شروع و پایان را وارد کنید',
-                                    isError: true);
+                                _showSnackbar(
+                                  'خطا',
+                                  'لطفاً ساعت شروع و پایان را وارد کنید',
+                                  isError: true,
+                                );
                                 return;
                               }
 
@@ -16011,7 +16225,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
       if (success) {
         setState(() {
           final index = _appointments.indexWhere(
-                (item) => item['id'] == documentId,
+            (item) => item['id'] == documentId,
           );
           if (index != -1) {
             _appointments[index]['appointment_time_start'] = startTime;
@@ -16082,10 +16296,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 'حذف نوبت',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
             trailingNavBarWidget: IconButton(
@@ -16588,17 +16799,17 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
                 ),
                 child: _isInitializing
                     ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
                     : const Text(
-                  'فعال‌سازی ساعات کاری',
-                  style: TextStyle(fontSize: 16),
-                ),
+                        'فعال‌سازی ساعات کاری',
+                        style: TextStyle(fontSize: 16),
+                      ),
               ),
             ),
           ],
@@ -16617,144 +16828,144 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
         Expanded(
           child: _filteredAppointments.isEmpty && !_isLoading
               ? const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Typicons.calendar, size: 80, color: Colors.grey),
-                SizedBox(height: 16),
-                Text(
-                  'هیچ نوبتی یافت نشد',
-                  style: TextStyle(fontSize: 18, color: Colors.grey),
-                ),
-              ],
-            ),
-          )
-              : NotificationListener<ScrollNotification>(
-            onNotification: (ScrollNotification scrollInfo) {
-              if (scrollInfo.metrics.pixels >=
-                  scrollInfo.metrics.maxScrollExtent - 100 &&
-                  !_isLoadingMore &&
-                  _hasMoreData) {
-                _loadMoreAppointments();
-              }
-              return true;
-            },
-            child: ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount:
-              _filteredAppointments.length + (_hasMoreData ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == _filteredAppointments.length) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-
-                final item = _filteredAppointments[index];
-                final date = _formatShamsiDate(
-                  item['appointment_date_only'] ?? '',
-                );
-
-                return Card(
-                  elevation: 2,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _getStatusColor(item['status']),
-                      width: 2,
-                    ),
-                  ),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: _getStatusColor(
-                        item['status'],
-                      ).withOpacity(0.2),
-                      child: Icon(
-                        _getStatusIcon(item['status']),
-                        color: _getStatusColor(item['status']),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Typicons.calendar, size: 80, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text(
+                        'هیچ نوبتی یافت نشد',
+                        style: TextStyle(fontSize: 18, color: Colors.grey),
                       ),
-                    ),
-                    title: Text(
-                      item['user_fullname'] ?? 'بدون نام',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('📞 ${item['user_phone'] ?? ''}'),
-                        Text(
-                          '📅 $date',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        Row(
-                          children: [
-                            const Icon(
-                              Typicons.clock,
-                              size: 14,
-                              color: Colors.grey,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${item['appointment_time_start'] ?? ''} - ${item['appointment_time_end'] ?? ''}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _getStatusColor(
-                                  item['status'],
-                                ).withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                item['status'] ?? 'registered',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: _getStatusColor(item['status']),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(
-                            Typicons.pencil,
-                            color: Colors.blue,
-                          ),
-                          onPressed: () => _showEditTimeDialog(item),
-                          tooltip: 'ویرایش زمان',
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Typicons.trash,
-                            color: Colors.red,
-                          ),
-                          onPressed: () =>
-                              _deleteAppointmentWithConfirm(item['id']),
-                          tooltip: 'حذف نوبت',
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
-                );
-              },
-            ),
-          ),
+                )
+              : NotificationListener<ScrollNotification>(
+                  onNotification: (ScrollNotification scrollInfo) {
+                    if (scrollInfo.metrics.pixels >=
+                            scrollInfo.metrics.maxScrollExtent - 100 &&
+                        !_isLoadingMore &&
+                        _hasMoreData) {
+                      _loadMoreAppointments();
+                    }
+                    return true;
+                  },
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount:
+                        _filteredAppointments.length + (_hasMoreData ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == _filteredAppointments.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+
+                      final item = _filteredAppointments[index];
+                      final date = _formatShamsiDate(
+                        item['appointment_date_only'] ?? '',
+                      );
+
+                      return Card(
+                        elevation: 2,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: _getStatusColor(item['status']),
+                            width: 2,
+                          ),
+                        ),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: _getStatusColor(
+                              item['status'],
+                            ).withOpacity(0.2),
+                            child: Icon(
+                              _getStatusIcon(item['status']),
+                              color: _getStatusColor(item['status']),
+                            ),
+                          ),
+                          title: Text(
+                            item['user_fullname'] ?? 'بدون نام',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('📞 ${item['user_phone'] ?? ''}'),
+                              Text(
+                                '📅 $date',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Typicons.clock,
+                                    size: 14,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${item['appointment_time_start'] ?? ''} - ${item['appointment_time_end'] ?? ''}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _getStatusColor(
+                                        item['status'],
+                                      ).withOpacity(0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      item['status'] ?? 'registered',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: _getStatusColor(item['status']),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Typicons.pencil,
+                                  color: Colors.blue,
+                                ),
+                                onPressed: () => _showEditTimeDialog(item),
+                                tooltip: 'ویرایش زمان',
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Typicons.trash,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () =>
+                                    _deleteAppointmentWithConfirm(item['id']),
+                                tooltip: 'حذف نوبت',
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
         ),
       ],
     );
@@ -16784,8 +16995,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
           ),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor:
-              isActive ? Colors.green.shade100 : Colors.red.shade100,
+              backgroundColor: isActive
+                  ? Colors.green.shade100
+                  : Colors.red.shade100,
               child: Text(
                 dayName.isNotEmpty ? dayName.substring(0, 1) : '?',
                 style: TextStyle(
@@ -16827,27 +17039,27 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
             ),
             subtitle: isActive
                 ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${hour['start_time']} - ${hour['end_time']} ✅'),
-                Text(
-                  'نوبت: ${hour['slot_duration'] ?? 0}دقیقه | '
-                      'فاصله: ${hour['slot_gap'] ?? 0}دقیقه',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-                Text(
-                  'استراحت: ${hour['break_duration'] ?? 0}دقیقه | '
-                      'بعد از ${hour['break_after_slots'] ?? 0} نوبت',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            )
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${hour['start_time']} - ${hour['end_time']} ✅'),
+                      Text(
+                        'نوبت: ${hour['slot_duration'] ?? 0}دقیقه | '
+                        'فاصله: ${hour['slot_gap'] ?? 0}دقیقه',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      Text(
+                        'استراحت: ${hour['break_duration'] ?? 0}دقیقه | '
+                        'بعد از ${hour['break_after_slots'] ?? 0} نوبت',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  )
                 : const Text('روز تعطیل ❌'),
             trailing: IconButton(
               icon: Icon(
@@ -16920,35 +17132,33 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen>
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
-        controller: _tabController,
-        children: [_buildWorkingHoursTab(), _buildAppointmentsTab()],
-      ),
+              controller: _tabController,
+              children: [_buildWorkingHoursTab(), _buildAppointmentsTab()],
+            ),
       floatingActionButton: _workingHours.isNotEmpty
           ? FloatingActionButton(
-        onPressed: () async {
-          // ✅ ریست کردن فلگ
-          _hasShownDeleteDialog = false;
+              onPressed: () async {
+                // ✅ ریست کردن فلگ
+                _hasShownDeleteDialog = false;
 
-          // ✅ بارگذاری مجدد
-          await _loadData();
+                // ✅ بارگذاری مجدد
+                await _loadData();
 
-          // ✅ چک کردن و نمایش دیالوگ در صورت نیاز
-          if (_hasDuplicateDays()) {
-            _showDeleteDuplicateDaysDialog();
-          } else {
-            _showSnackbar('✅', 'همه روزها سالم هستند', isError: false);
-          }
-        },
-        backgroundColor: Colors.blue.shade700,
-        child: const Icon(Typicons.arrows_cw, color: Colors.white),
-        tooltip: 'به‌روزرسانی',
-      )
+                // ✅ چک کردن و نمایش دیالوگ در صورت نیاز
+                if (_hasDuplicateDays()) {
+                  _showDeleteDuplicateDaysDialog();
+                } else {
+                  _showSnackbar('✅', 'همه روزها سالم هستند', isError: false);
+                }
+              },
+              backgroundColor: Colors.blue.shade700,
+              child: const Icon(Typicons.arrows_cw, color: Colors.white),
+              tooltip: 'به‌روزرسانی',
+            )
           : null,
     );
   }
 }
-
-
 
 class _EditWorkingHourResult {
   final String startTime;
@@ -16971,7 +17181,6 @@ class _EditWorkingHourResult {
     required this.breakAfterSlots,
   });
 }
-
 
 class _EditWorkingHourSheet extends StatefulWidget {
   final Map<String, dynamic> hour;
@@ -17018,10 +17227,13 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
     super.initState();
     final hour = widget.hour;
 
-    startController = TextEditingController(text: hour['start_time'] ?? '09:00');
+    startController = TextEditingController(
+      text: hour['start_time'] ?? '09:00',
+    );
     endController = TextEditingController(text: hour['end_time'] ?? '17:00');
-    lunchBreakController =
-        TextEditingController(text: hour['lunch_break'] ?? '13:00-14:00');
+    lunchBreakController = TextEditingController(
+      text: hour['lunch_break'] ?? '13:00-14:00',
+    );
 
     isActive = (hour['is_active'] ?? 1) == 1;
     slotDuration = hour['slot_duration'] ?? 30;
@@ -17029,11 +17241,16 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
     slotGap = hour['slot_gap'] ?? 10;
     breakAfterSlots = hour['break_after_slots'] ?? 4;
 
-    slotDurationController = TextEditingController(text: slotDuration.toString());
-    breakDurationController = TextEditingController(text: breakDuration.toString());
+    slotDurationController = TextEditingController(
+      text: slotDuration.toString(),
+    );
+    breakDurationController = TextEditingController(
+      text: breakDuration.toString(),
+    );
     slotGapController = TextEditingController(text: slotGap.toString());
-    breakAfterSlotsController =
-        TextEditingController(text: breakAfterSlots.toString());
+    breakAfterSlotsController = TextEditingController(
+      text: breakAfterSlots.toString(),
+    );
   }
 
   @override
@@ -17076,7 +17293,9 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         decoration: const BoxDecoration(
@@ -17094,7 +17313,9 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                   height: 80,
                   decoration: BoxDecoration(
                     color: Colors.blue.shade100,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
                   ),
                   child: const Center(
                     child: Icon(Typicons.clock, size: 48, color: Colors.blue),
@@ -17107,7 +17328,10 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                   children: [
                     Text(
                       'تنظیم ساعات کاری ${widget.dayName}',
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.grey),
@@ -17130,8 +17354,10 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                 ),
                 const SizedBox(height: 16),
 
-                const Text('ساعت کاری روز',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const Text(
+                  'ساعت کاری روز',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -17156,8 +17382,10 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                 ),
                 const SizedBox(height: 16),
 
-                const Text('استراحت ناهار',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const Text(
+                  'استراحت ناهار',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: lunchBreakController,
@@ -17218,9 +17446,14 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('ذخیره تغییرات', style: TextStyle(fontSize: 16)),
+                    child: const Text(
+                      'ذخیره تغییرات',
+                      style: TextStyle(fontSize: 16),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -17244,7 +17477,10 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -17255,10 +17491,14 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   hintText: 'مقدار را وارد کنید',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   suffixText: unit,
-                  contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                 ),
                 onChanged: (text) {
                   final intValue = int.tryParse(text);
@@ -17275,15 +17515,24 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
                 isExpanded: true,
                 isDense: true,
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                  contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                 ),
                 items: options
-                    .map((o) => DropdownMenuItem(
-                  value: o,
-                  child: Text('$o $unit', overflow: TextOverflow.ellipsis),
-                ))
+                    .map(
+                      (o) => DropdownMenuItem(
+                        value: o,
+                        child: Text(
+                          '$o $unit',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (selected) {
                   if (selected != null) {
@@ -17299,7 +17548,11 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             'مقدار فعلی: $value $unit',
-            style: TextStyle(fontSize: 12, color: Colors.blue.shade700, fontWeight: FontWeight.w500),
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.blue.shade700,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -17326,7 +17579,9 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
               context: context,
               initialTime: TimeOfDay.now(),
               builder: (context, child) => Theme(
-                data: ThemeData.light().copyWith(colorScheme: ColorScheme.light(primary: color)),
+                data: ThemeData.light().copyWith(
+                  colorScheme: ColorScheme.light(primary: color),
+                ),
                 child: child!,
               ),
             );
@@ -17341,7 +17596,6 @@ class _EditWorkingHourSheetState extends State<_EditWorkingHourSheet> {
     );
   }
 }
-
 
 class ApiBucketScreen extends StatefulWidget {
   const ApiBucketScreen({super.key});
@@ -17369,6 +17623,11 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   bool _hasApiBucket = false;
 
   // کنترل‌های فرم
+  // در بخش متغیرهای _ApiBucketScreenState اضافه کنید:
+  String _apiKeyPanel = '';
+
+// در بخش کنترلرها اضافه کنید:
+  final TextEditingController _apiKeyPanelController = TextEditingController();
   final TextEditingController _accessKeyController = TextEditingController();
   final TextEditingController _secretKeyController = TextEditingController();
   final TextEditingController _bucketController = TextEditingController();
@@ -17390,6 +17649,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
     _regionController.dispose();
     _endpointController.dispose();
     _publicUrlController.dispose();
+    _apiKeyPanelController.dispose();
     super.dispose();
   }
 
@@ -17417,12 +17677,16 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           _endpoint = apiBucket['endpoint'] ?? '';
           _publicUrl = apiBucket['publicUrl'] ?? '';
 
+          _apiKeyPanel = apiBucket['apikeypanel'] ?? ''; // 🆕 اضافه شد
+
           _accessKeyController.text = _accessKey;
           _secretKeyController.text = _secretKey;
           _bucketController.text = _bucket;
           _regionController.text = _region;
           _endpointController.text = _endpoint;
           _publicUrlController.text = _publicUrl;
+          _apiKeyPanelController.text = _apiKeyPanel; // 🆕 اضافه شد
+
 
           _isLoading = false;
         });
@@ -17450,10 +17714,11 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
     final region = _regionController.text.trim();
     final endpoint = _endpointController.text.trim();
     final publicUrl = _publicUrlController.text.trim();
-
+    final apiKeyPanel = _apiKeyPanelController.text.trim(); // 🆕 اضافه شد  final apiKeyPanel = _apiKeyPanelController.text.trim(); // 🆕 اضافه شد
     if (accessKey.isEmpty ||
         secretKey.isEmpty ||
         bucket.isEmpty ||
+        apiKeyPanel.isEmpty ||
         region.isEmpty ||
         endpoint.isEmpty) {
       _showSnackbar(
@@ -17489,6 +17754,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           bucket: bucket,
           region: region,
           endpoint: endpoint,
+          apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null, // 🆕 اضافه شد
           publicUrl: publicUrl.isNotEmpty ? publicUrl : null,
         );
       } else {
@@ -17499,6 +17765,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           region: region,
           endpoint: endpoint,
           profileId: SharedPrefManager.userId,
+          apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null, // 🆕 اضافه شد
           publicUrl: publicUrl.isNotEmpty ? publicUrl : null,
         );
 
@@ -17517,6 +17784,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           endpoint: endpoint,
           publicBaseUrl: publicUrl,
           profileId: SharedPrefManager.userId,
+          apiKeyPanel: apiKeyPanel, // 🆕 اضافه شد
         );
 
         setState(() {
@@ -17528,6 +17796,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           _region = region;
           _endpoint = endpoint;
           _publicUrl = publicUrl;
+          _apiKeyPanel = apiKeyPanel; // 🆕 اضافه شد
         });
 
         _showSnackbar('موفقیت', 'تنظیمات با موفقیت ذخیره شد');
@@ -17595,12 +17864,14 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           _region = '';
           _endpoint = '';
           _publicUrl = '';
+          _apiKeyPanel = ''; // 🆕 اضافه شد
           _accessKeyController.clear();
           _secretKeyController.clear();
           _bucketController.clear();
           _regionController.clear();
           _endpointController.clear();
           _publicUrlController.clear();
+          _apiKeyPanelController.clear(); // 🆕 اضافه شد
         });
 
         _showSnackbar('موفقیت', 'تنظیمات با موفقیت حذف شد');
@@ -17797,7 +18068,17 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                       showVisibilityToggle: true,
                     ),
                     const SizedBox(height: 8),
+// بعد از فیلد Endpoint و قبل از Public URL اضافه کنید:
 
+// 🆕 API Key Panel
+                    _buildTextField(
+                      controller: _apiKeyPanelController,
+                      label: 'API Key Panel',
+                      icon: Typicons.key_outline,
+                      hint: 'کلید پنل API (اختیاری)',
+                      required: false,
+                    ),
+                    const SizedBox(height: 8),
                     // Bucket
                     _buildTextField(
                       controller: _bucketController,
@@ -17866,6 +18147,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                             Text('🔗 Endpoint: $_endpoint'),
                             if (_publicUrl.isNotEmpty)
                               Text('🌐 Public URL: $_publicUrl'),
+                            if (_apiKeyPanel.isNotEmpty) Text('🔑 API Key Panel: $_apiKeyPanel'), // 🆕 اضافه شد
                           ],
                         ),
                       ),
@@ -17982,10 +18264,6 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   }
 }
 
-
-
-
-
 enum EditFieldType {
   text,
   phone,
@@ -18028,8 +18306,6 @@ class EditFieldConfig {
     return value.isNotEmpty ? value : 'خالی';
   }
 }
-
-
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18163,9 +18439,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-// ============================================================
-// نحوه استفاده داخل _ProfileScreenState:
-//
+
+  // ============================================================
+  // نحوه استفاده داخل _ProfileScreenState:
+  //
   void _showEditModal({
     required String fieldKey,
     required String label,
@@ -18199,12 +18476,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         chipOptions: chipOptions,
         selectedChips: selectedChips,
         isMultiSelectChip: isMultiSelectChip,
-        chipDisplayName: _getFontDisplayName, // فقط برای chipSingle فونت لازمه
-        onSave: _updateSingleField,           // همون متد فعلی‌ات، بدون تغییر
+        chipDisplayName: _getFontDisplayName,
+        // فقط برای chipSingle فونت لازمه
+        onSave: _updateSingleField, // همون متد فعلی‌ات، بدون تغییر
       ),
     );
   }
-// ============================================================
+
+  // ============================================================
 
   // void _showEditModal({
   //   required String fieldKey,
@@ -18512,11 +18791,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return 'Dana';
       case 'mh':
         return 'Mehr';
+      case 'vb':
+        return 'vb';
       default:
         return fontKey;
     }
   }
-
 
   Future<void> _updateSingleField(String fieldKey, dynamic newValue) async {
     setState(() => _isLoading = true);
@@ -18618,8 +18898,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-
-
   Widget _buildLogoPicker() {
     return Column(
       children: [
@@ -18654,7 +18932,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
                 if (success) {
                   _userLogoUrl = url;
-                  _showSnackbar('موفقیت', 'عکس پروفایل با موفقیت به‌روزرسانی شد');
+                  _showSnackbar(
+                    'موفقیت',
+                    'عکس پروفایل با موفقیت به‌روزرسانی شد',
+                  );
                   await _refreshUserData();
                 } else {
                   _showSnackbar('خطا', 'خطا در ذخیره عکس', isError: true);
@@ -18750,8 +19031,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -18774,8 +19053,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildProfileContent() {
     String fontFamily = 'vazir';
-    if (_userFont == 'dm') fontFamily = 'dm';
-    else if (_userFont == 'mh') fontFamily = 'mh';
+    if (_userFont == 'dm')
+      fontFamily = 'dm';
+    else if (_userFont == 'mh')
+      fontFamily = 'mh';
+   else if (_userFont == 'vb')
+      fontFamily = 'vb';
 
     // 📋 لیست فیلدهای قابل ویرایش
     final editableFields = [
@@ -18822,7 +19105,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         value: _userFont,
         icon: Typicons.comment,
         type: EditFieldType.chipSingle,
-        options: ['vazir', 'dm', 'mh'],
+        options: ['vazir', 'dm', 'mh','vb'],
       ),
       EditFieldConfig(
         key: _fieldChangeLogoColor,
@@ -18862,18 +19145,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildPageTypeInfo(),
               Text(
                 'پروفایل',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineMedium
-                    ?.copyWith(fontFamily: fontFamily),
+                style: Theme.of(
+                  context,
+                ).textTheme.headlineMedium?.copyWith(fontFamily: fontFamily),
               ),
               const SizedBox(height: 4),
               Text(
                 _userFullName,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontFamily: fontFamily),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontFamily: fontFamily),
               ),
               const SizedBox(height: 8),
               InkWell(
@@ -18922,7 +19203,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               style: const TextStyle(fontSize: 14),
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: const Icon(Typicons.edit, color: Colors.blue),
+                            trailing: const Icon(
+                              Typicons.edit,
+                              color: Colors.blue,
+                            ),
                             onTap: () {
                               switch (field.type) {
                                 case EditFieldType.switchField:
@@ -19028,9 +19312,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-
-
-
 class EditFieldBottomSheet extends StatefulWidget {
   final String fieldKey;
   final String label;
@@ -19089,15 +19370,16 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
 
   bool get _isSingleChip =>
       widget.chipOptions != null &&
-          widget.chipOptions!.isNotEmpty &&
-          !widget.isMultiSelectChip;
+      widget.chipOptions!.isNotEmpty &&
+      !widget.isMultiSelectChip;
 
   bool get _isMultiChip =>
       widget.chipOptions != null &&
-          widget.chipOptions!.isNotEmpty &&
-          widget.isMultiSelectChip;
+      widget.chipOptions!.isNotEmpty &&
+      widget.isMultiSelectChip;
 
-  bool get _isPlainTextField => !widget.isSwitch && !_isSingleChip && !_isMultiChip;
+  bool get _isPlainTextField =>
+      !widget.isSwitch && !_isSingleChip && !_isMultiChip;
 
   @override
   void initState() {
@@ -19110,7 +19392,9 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
 
     _singleChipValue = widget.selectedChips?.isNotEmpty == true
         ? widget.selectedChips!.first
-        : (widget.chipOptions?.isNotEmpty == true ? widget.chipOptions!.first : '');
+        : (widget.chipOptions?.isNotEmpty == true
+              ? widget.chipOptions!.first
+              : '');
 
     _multiChipValues = List.from(widget.selectedChips ?? []);
 
@@ -19181,7 +19465,10 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
             children: [
               Text(
                 'ویرایش ${widget.label}',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
                 textDirection: TextDirection.rtl,
               ),
               const SizedBox(height: 16),
@@ -19191,9 +19478,9 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
               else if (_isSingleChip)
                 _buildSingleChipField()
               else if (_isMultiChip)
-                  _buildMultiChipField()
-                else
-                  _buildTextField(),
+                _buildMultiChipField()
+              else
+                _buildTextField(),
 
               const SizedBox(height: 16),
               _buildActionButtons(),
@@ -19224,7 +19511,10 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
                   children: [
                     Text(
                       widget.label,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     Text(
                       _switchValue ? '✅ فعال' : '❌ غیرفعال',
@@ -19304,7 +19594,8 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
               onSelected: (selected) {
                 setState(() {
                   if (selected) {
-                    if (!_multiChipValues.contains(chip)) _multiChipValues.add(chip);
+                    if (!_multiChipValues.contains(chip))
+                      _multiChipValues.add(chip);
                   } else {
                     _multiChipValues.remove(chip);
                   }
@@ -19355,7 +19646,9 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blue,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               elevation: 2,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
@@ -19370,7 +19663,9 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
           child: OutlinedButton(
             onPressed: () => Navigator.pop(context),
             style: OutlinedButton.styleFrom(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: const Text('لغو', style: TextStyle(fontSize: 16)),
@@ -19381,4 +19676,5394 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
   }
 }
 
+class SeoProfileScreen extends StatefulWidget {
+  const SeoProfileScreen({super.key});
 
+  @override
+  State<SeoProfileScreen> createState() => _SeoProfileScreenState();
+}
+
+class _SeoProfileScreenState extends State<SeoProfileScreen> {
+  // ============================================================
+  // 📦 بخش مدیریت فایل‌های سئو - آپلود و حذف
+  // ============================================================
+
+  // ============================================================
+  // 📝 ویجت مدیریت فایل تأیید گوگل
+  // ============================================================
+  Widget _buildGoogleVerificationSection() {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Typicons.archive, color: Colors.red.shade700),
+                const SizedBox(width: 8),
+                const Text(
+                  '🔑 تأیید گوگل (Google Search Console)',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'فایل تأیید گوگل را آپلود کنید تا بتوانید سایت خود را در Search Console ثبت کنید.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
+
+            // نمایش وضعیت فعلی
+            if (_googleVerificationUrl.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.green.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.green.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle, color: Colors.green),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '✅ فایل تأیید آپلود شده است',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green.shade700,
+                            ),
+                          ),
+                          Text(
+                            _googleVerificationUrl,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      onPressed: _isGoogleFileUploading
+                          ? null
+                          : _deleteGoogleVerificationFile,
+                      tooltip: 'حذف فایل',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // دکمه آپلود
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isGoogleFileUploading
+                    ? null
+                    : _uploadGoogleVerificationFile,
+                icon: _isGoogleFileUploading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_file),
+                label: Text(
+                  _googleVerificationUrl.isNotEmpty
+                      ? '🔄 جایگزینی فایل تأیید'
+                      : '📤 آپلود فایل تأیید گوگل',
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _googleVerificationUrl.isNotEmpty
+                      ? Colors.orange
+                      : Colors.red.shade700,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Typicons.info, size: 16, color: Colors.blue),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '💡 نام فایل باید به صورت googledadb485b800783c0.html باشد',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.blue.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 📝 ویجت مدیریت robots.txt
+  // ============================================================
+  Widget _buildRobotsSection() {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Typicons.rss_outline, color: Colors.blue.shade700),
+                const SizedBox(width: 8),
+                const Text(
+                  '🤖 robots.txt',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'این فایل به ربات‌های گوگل می‌گوید که کدام صفحات را ایندکس کنند.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
+
+            // نمایش محتوای robots.txt
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        '📄 محتوای robots.txt:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (_robotsUrl.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                            size: 20,
+                          ),
+                          onPressed: _isRobotsUploading
+                              ? null
+                              : _deleteRobotsFile,
+                          tooltip: 'حذف فایل',
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: SelectableText(
+                      _getRobotsContent(),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  if (_robotsUrl.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '✅ آپلود شده در: $_robotsUrl',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.green.shade700,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // دکمه‌ها
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isRobotsUploading || _profileUrl.isEmpty
+                        ? null
+                        : _uploadRobotsFile,
+                    icon: _isRobotsUploading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.cloud_upload),
+                    label: Text(
+                      _robotsUrl.isNotEmpty
+                          ? '🔄 به‌روزرسانی'
+                          : '📤 آپلود robots.txt',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_robotsUrl.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openUrl(_robotsUrl),
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('مشاهده'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.grey.shade200,
+                        foregroundColor: Colors.black87,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+            if (_profileUrl.isEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Typicons.warning, color: Colors.orange),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '⚠️ ابتدا آدرس پروفایل را وارد کنید تا sitemap ساخته شود.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.orange.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 📝 ویجت مدیریت sitemap.xml
+  // ============================================================
+  Widget _buildSitemapSection() {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Typicons.map, color: Colors.green.shade700),
+                const SizedBox(width: 8),
+                const Text(
+                  '🗺️ sitemap.xml',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'این فایل به گوگل می‌گوید که چه صفحاتی در سایت شما وجود دارند.',
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 12),
+
+            // نمایش محتوای sitemap.xml
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        '📄 محتوای sitemap.xml:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (_sitemapUrl.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                            size: 20,
+                          ),
+                          onPressed: _isSitemapUploading
+                              ? null
+                              : _deleteSitemapFile,
+                          tooltip: 'حذف فایل',
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: SelectableText(
+                      _getSitemapContent(),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  if (_sitemapUrl.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '✅ آپلود شده در: $_sitemapUrl',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.green.shade700,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // دکمه‌ها
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isSitemapUploading || _profileUrl.isEmpty
+                        ? null
+                        : _uploadSitemapFile,
+                    icon: _isSitemapUploading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.cloud_upload),
+                    label: Text(
+                      _sitemapUrl.isNotEmpty
+                          ? '🔄 به‌روزرسانی'
+                          : '📤 آپلود sitemap.xml',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_sitemapUrl.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openUrl(_sitemapUrl),
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('مشاهده'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.grey.shade200,
+                        foregroundColor: Colors.black87,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+            if (_profileUrl.isEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Typicons.warning, color: Colors.orange),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '⚠️ ابتدا آدرس پروفایل را وارد کنید تا sitemap ساخته شود.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.orange.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🔧 متدهای تولید محتوا
+  // ============================================================
+
+  String _getRobotsContent() {
+    final domain = _profileUrl.isNotEmpty ? _buildProfileUrl(_profileUrl) : '';
+    return '''
+User-agent: *
+Allow: /
+
+Sitemap: $domain/sitemap.xml''';
+  }
+
+  String _getSitemapContent() {
+    final domain = _profileUrl.isNotEmpty ? _buildProfileUrl(_profileUrl) : '';
+    return '''<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>$domain/</loc>
+    </url>
+</urlset>''';
+  }
+
+  // ============================================================
+  // 📤 متد آپلود فایل تأیید گوگل
+  // ============================================================
+
+  bool _isGoogleFileUploading = false;
+  bool _isRobotsUploading = false;
+  bool _isSitemapUploading = false;
+
+  Future<void> _uploadGoogleVerificationFile() async {
+    try {
+      // انتخاب فایل
+      final input = html.FileUploadInputElement()..accept = '.html';
+      input.click();
+
+      await input.onChange.first;
+      final files = input.files;
+
+      if (files == null || files.isEmpty) return;
+
+      final file = files.first;
+      final fileName = file.name;
+
+      // بررسی نام فایل
+      if (!fileName.startsWith('google') || !fileName.endsWith('.html')) {
+        _showSnackbar(
+          'خطا',
+          'نام فایل باید به صورت googledadb485b800783c0.html باشد',
+          isError: true,
+        );
+        return;
+      }
+
+      final reader = html.FileReader();
+      reader.readAsArrayBuffer(file);
+      await reader.onLoad.first;
+
+      final bytes = Uint8List.fromList(reader.result as List<int>);
+
+      setState(() {
+        _isGoogleFileUploading = true;
+      });
+
+      // آپلود به Arvan
+      final config = await _getArvanConfig();
+      final result = await _uploadToArvan(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: 'text/html',
+        config: config,
+        folder: 'seo',
+      );
+
+      if (result != null) {
+        final newUrl = result['publicUrl'] ?? '';
+
+        // 🔥 اگر فایل قبلی وجود داشت، حذف کن
+        if (_googleVerificationUrl.isNotEmpty &&
+            _googleVerificationUrl != newUrl) {
+          await _deleteFileFromArvan(_googleVerificationUrl);
+        }
+
+        setState(() {
+          _googleVerificationUrl = newUrl;
+          _isGoogleFileUploading = false;
+        });
+
+        // ذخیره در دیتابیس
+        await _saveField(_fieldGoogleVerificationUrl, _googleVerificationUrl);
+
+        _showSnackbar('موفقیت', '✅ فایل تأیید گوگل با موفقیت آپلود شد');
+      } else {
+        setState(() {
+          _isGoogleFileUploading = false;
+        });
+        _showSnackbar('خطا', '❌ خطا در آپلود فایل', isError: true);
+      }
+    } catch (e) {
+      setState(() {
+        _isGoogleFileUploading = false;
+      });
+      _showSnackbar('خطا', 'خطا: $e', isError: true);
+    }
+  }
+
+  // ============================================================
+  // 📤 متد آپلود robots.txt
+  // ============================================================
+
+  Future<void> _uploadRobotsFile() async {
+    if (_profileUrl.isEmpty) {
+      _showSnackbar(
+        'خطا',
+        'لطفاً ابتدا آدرس پروفایل را وارد کنید',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() {
+      _isRobotsUploading = true;
+    });
+
+    try {
+      final content = _getRobotsContent();
+      final bytes = utf8.encode(content);
+      final fileName = 'robots.txt';
+
+      final config = await _getArvanConfig();
+      final result = await _uploadToArvan(
+        bytes: Uint8List.fromList(bytes),
+        fileName: fileName,
+        mimeType: 'text/plain',
+        config: config,
+        folder: 'seo',
+      );
+
+      if (result != null) {
+        final newUrl = result['publicUrl'] ?? '';
+
+        // 🔥 اگر فایل قبلی وجود داشت، حذف کن
+        if (_robotsUrl.isNotEmpty && _robotsUrl != newUrl) {
+          await _deleteFileFromArvan(_robotsUrl);
+        }
+
+        setState(() {
+          _robotsUrl = newUrl;
+          _isRobotsUploading = false;
+        });
+
+        await _saveField(_fieldRobotsUrl, _robotsUrl);
+        _showSnackbar('موفقیت', '✅ robots.txt با موفقیت آپلود شد');
+      } else {
+        setState(() {
+          _isRobotsUploading = false;
+        });
+        _showSnackbar('خطا', '❌ خطا در آپلود robots.txt', isError: true);
+      }
+    } catch (e) {
+      setState(() {
+        _isRobotsUploading = false;
+      });
+      _showSnackbar('خطا', 'خطا: $e', isError: true);
+    }
+  }
+
+  // ============================================================
+  // 📤 متد آپلود sitemap.xml
+  // ============================================================
+
+  Future<void> _uploadSitemapFile() async {
+    if (_profileUrl.isEmpty) {
+      _showSnackbar(
+        'خطا',
+        'لطفاً ابتدا آدرس پروفایل را وارد کنید',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() {
+      _isSitemapUploading = true;
+    });
+
+    try {
+      final content = _getSitemapContent();
+      final bytes = utf8.encode(content);
+      final fileName = 'sitemap.xml';
+
+      final config = await _getArvanConfig();
+      final result = await _uploadToArvan(
+        bytes: Uint8List.fromList(bytes),
+        fileName: fileName,
+        mimeType: 'application/xml',
+        config: config,
+        folder: 'seo',
+      );
+
+      if (result != null) {
+        final newUrl = result['publicUrl'] ?? '';
+
+        // 🔥 اگر فایل قبلی وجود داشت، حذف کن
+        if (_sitemapUrl.isNotEmpty && _sitemapUrl != newUrl) {
+          await _deleteFileFromArvan(_sitemapUrl);
+        }
+
+        setState(() {
+          _sitemapUrl = newUrl;
+          _isSitemapUploading = false;
+        });
+
+        await _saveField(_fieldSitemapUrl, _sitemapUrl);
+        _showSnackbar('موفقیت', '✅ sitemap.xml با موفقیت آپلود شد');
+      } else {
+        setState(() {
+          _isSitemapUploading = false;
+        });
+        _showSnackbar('خطا', '❌ خطا در آپلود sitemap.xml', isError: true);
+      }
+    } catch (e) {
+      setState(() {
+        _isSitemapUploading = false;
+      });
+      _showSnackbar('خطا', 'خطا: $e', isError: true);
+    }
+  }
+
+  // ============================================================
+  // 🗑️ متدهای حذف فایل‌ها
+  // ============================================================
+
+  Future<void> _deleteGoogleVerificationFile() async {
+    final confirm = await _showDeleteConfirmDialog('فایل تأیید گوگل');
+    if (confirm != true) return;
+
+    setState(() {
+      _isGoogleFileUploading = true;
+    });
+
+    try {
+      final urlToDelete = _googleVerificationUrl;
+      await _deleteFileFromArvan(urlToDelete);
+
+      setState(() {
+        _googleVerificationUrl = '';
+        _isGoogleFileUploading = false;
+      });
+
+      // 🔥 حذف از دیتابیس
+      await _saveField(_fieldGoogleVerificationUrl, '');
+      _showSnackbar('موفقیت', '✅ فایل تأیید گوگل با موفقیت حذف شد');
+    } catch (e) {
+      setState(() {
+        _isGoogleFileUploading = false;
+      });
+      _showSnackbar('خطا', 'خطا در حذف: $e', isError: true);
+    }
+  }
+
+  Future<void> _deleteRobotsFile() async {
+    final confirm = await _showDeleteConfirmDialog('robots.txt');
+    if (confirm != true) return;
+
+    setState(() {
+      _isRobotsUploading = true;
+    });
+
+    try {
+      final urlToDelete = _robotsUrl;
+      await _deleteFileFromArvan(urlToDelete);
+
+      setState(() {
+        _robotsUrl = '';
+        _isRobotsUploading = false;
+      });
+
+      await _saveField(_fieldRobotsUrl, '');
+      _showSnackbar('موفقیت', '✅ robots.txt با موفقیت حذف شد');
+    } catch (e) {
+      setState(() {
+        _isRobotsUploading = false;
+      });
+      _showSnackbar('خطا', 'خطا در حذف: $e', isError: true);
+    }
+  }
+
+  Future<void> _deleteSitemapFile() async {
+    final confirm = await _showDeleteConfirmDialog('sitemap.xml');
+    if (confirm != true) return;
+
+    setState(() {
+      _isSitemapUploading = true;
+    });
+
+    try {
+      final urlToDelete = _sitemapUrl;
+      await _deleteFileFromArvan(urlToDelete);
+
+      setState(() {
+        _sitemapUrl = '';
+        _isSitemapUploading = false;
+      });
+
+      await _saveField(_fieldSitemapUrl, '');
+      _showSnackbar('موفقیت', '✅ sitemap.xml با موفقیت حذف شد');
+    } catch (e) {
+      setState(() {
+        _isSitemapUploading = false;
+      });
+      _showSnackbar('خطا', 'خطا در حذف: $e', isError: true);
+    }
+  }
+
+  // ============================================================
+  // 🔧 متدهای کمکی Arvan
+  // ============================================================
+
+  Future<Map<String, String>> _getArvanConfig() async {
+    return {
+      'accessKey': SharedPrefManager.arvanAccessKey,
+      'secretKey': SharedPrefManager.arvanSecretKey,
+      'bucket': SharedPrefManager.arvanBucket,
+      'region': SharedPrefManager.arvanRegion,
+      'endpoint': SharedPrefManager.arvanEndpoint,
+      'serverUrl': 'https://arvan-upload.tmapp.ir',
+      'publicBaseUrl': SharedPrefManager.arvanPublicBaseUrl,
+      'profileId': SharedPrefManager.arvanProfileId,
+    };
+  }
+
+  Future<Map<String, dynamic>?> _uploadToArvan({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+    required Map<String, String> config,
+    String folder = 'seo',
+  }) async {
+    try {
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final safeFileName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final finalFileName = '$folder/$timestamp-$safeFileName';
+
+      final response = await dio.post(
+        '${config['serverUrl']}/api/get-upload-url',
+        data: {
+          'fileName': finalFileName,
+          'mimeType': mimeType,
+          'accessKey': config['accessKey'],
+          'secretKey': config['secretKey'],
+          'bucket': config['bucket'],
+          'region': config['region'],
+          'endpoint': config['endpoint'],
+          'publicBaseUrl': config['publicBaseUrl'],
+        },
+      );
+
+      if (response.statusCode != 200 || response.data['ok'] != true) {
+        print('❌ Error getting upload URL: ${response.data}');
+        return null;
+      }
+
+      final uploadUrl = response.data['data']['uploadUrl'];
+      final publicUrl = response.data['data']['publicUrl'];
+
+      final uploadDio = Dio(
+        BaseOptions(
+          headers: {'Content-Type': mimeType, 'x-amz-acl': 'public-read'},
+          responseType: ResponseType.plain,
+          connectTimeout: const Duration(minutes: 5),
+          receiveTimeout: const Duration(minutes: 5),
+          validateStatus: (status) => status! < 500,
+        ),
+      );
+
+      final uploadResponse = await uploadDio.put(uploadUrl, data: bytes);
+
+      if (uploadResponse.statusCode == 200) {
+        return {'publicUrl': publicUrl, 'key': response.data['data']['key']};
+      }
+
+      print('❌ Upload failed with status: ${uploadResponse.statusCode}');
+      return null;
+    } catch (e) {
+      print('❌ Upload error: $e');
+      return null;
+    }
+  }
+
+  Future<void> _deleteFileFromArvan(String fileUrl) async {
+    if (fileUrl.isEmpty) return;
+
+    try {
+      final uri = Uri.parse(fileUrl);
+      final path = uri.path;
+      final key = path.startsWith('/') ? path.substring(1) : path;
+
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+
+      final config = await _getArvanConfig();
+      final response = await dio.delete(
+        '${config['serverUrl']}/api/delete-file',
+        data: {
+          'accessKey': config['accessKey'],
+          'secretKey': config['secretKey'],
+          'bucket': config['bucket'],
+          'region': config['region'],
+          'endpoint': config['endpoint'],
+          'objectKey': key,
+        },
+      );
+
+      if (response.statusCode == 200) {
+        print('✅ File deleted successfully: $key');
+      } else {
+        print('⚠️ Delete response: ${response.statusCode} - ${response.data}');
+      }
+    } catch (e) {
+      print('❌ Error deleting file: $e');
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // 🔧 دیالوگ تأیید حذف
+  // ============================================================
+
+  Future<bool?> _showDeleteConfirmDialog(String fileName) async {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('حذف $fileName'),
+        content: Text('آیا از حذف $fileName اطمینان دارید؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('لغو'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🔧 باز کردن لینک در تب جدید
+  // ============================================================
+
+  void _openUrl(String url) {
+    try {
+      html.window.open(url, '_blank');
+    } catch (e) {
+      _showSnackbar('خطا', 'خطا در باز کردن لینک', isError: true);
+    }
+  }
+
+  // ============================================================
+  // 🔧 متدهای کمکی برای ساخت URL
+  // ============================================================
+
+  /// 🔥 ساخت profileUrl: https://aliasghar.ir (بدون / در انتها)
+  String _buildProfileUrl(String input) {
+    String url = input.trim();
+    if (url.isEmpty) return '';
+
+    // حذف https:// یا http:// اگر وجود داشته باشه
+    url = url.replaceFirst(RegExp(r'^https?://'), '');
+
+    // حذف / از ابتدا و انتها
+    url = url.replaceAll(RegExp(r'^/+|/+$'), '');
+
+    // اضافه کردن https://
+    return 'https://$url';
+  }
+
+  /// 🔥 ساخت canonicalUrl: https://aliasghar.ir/ (با / در انتها)
+  String _buildCanonicalUrl(String profileUrl) {
+    if (profileUrl.isEmpty) return '';
+
+    // اول profileUrl رو درست کن
+    String url = _buildProfileUrl(profileUrl);
+
+    // اگر آخرش / نبود، اضافه کن
+    if (!url.endsWith('/')) {
+      url = '$url/';
+    }
+
+    return url;
+  }
+
+  // ============================================================
+  // 📋 داده‌های تیبل seo_profiles
+  // ============================================================
+  String _documentId = '';
+
+  // فیلدهای اصلی
+  String _displayName = '';
+  String _brandName = '';
+  String _jobTitle = '';
+  String _description = '';
+  String _location = '';
+  String _profileUrl = '';
+
+  // فیلدهای سئو
+  String _seoTitle = '';
+  String _seoDescription = '';
+
+  // 🔥 فیلدهای JSON (به صورت List)
+  List<String> _alternateNames = [];
+  List<String> _searchTerms = [];
+  List<String> _knowsAbout = [];
+
+  // فیلدهای تصاویر
+  String _launcherIcon = '';
+  String _splashLogoLight = '';
+  String _splashLogoDark = '';
+
+  // فیلد PWA
+  bool _pwaEnabled = true;
+
+  // فیلد ارتباطی
+  String _profileId = '';
+
+  // 🆕 فیلدهای مدیریت فایل‌های سئو
+  String _googleVerificationUrl = '';
+  String _robotsUrl = '';
+  String _sitemapUrl = '';
+
+  // ============================================================
+  // 📋 داده‌های تیبل seo_profiles
+  // ============================================================
+
+  bool _isLoading = false;
+  bool _isSaving = false;
+
+  // ============================================================
+  // 📋 کلیدهای فیلدها
+  // ============================================================
+  // 🆕 ستون‌های جدید
+  static const String _fieldGoogleVerificationUrl = 'google_verification_url';
+  static const String _fieldRobotsUrl = 'robots_url';
+  static const String _fieldSitemapUrl = 'sitemap_url';
+  static const String _fieldDisplayName = 'displayName';
+  static const String _fieldBrandName = 'brandName';
+  static const String _fieldJobTitle = 'jobTitle';
+  static const String _fieldDescription = 'description';
+  static const String _fieldLocation = 'location';
+  static const String _fieldProfileUrl = 'profileUrl';
+  static const String _fieldSeoTitle = 'seoTitle';
+  static const String _fieldSeoDescription = 'seoDescription';
+  static const String _fieldCanonicalUrl = 'canonicalUrl';
+  static const String _fieldAlternateNames = 'alternateNames';
+  static const String _fieldSearchTerms = 'searchTerms';
+  static const String _fieldKnowsAbout = 'knowsAbout';
+  static const String _fieldLauncherIcon = 'launcherIcon';
+  static const String _fieldSplashLogoLight = 'splashLogoLight';
+  static const String _fieldSplashLogoDark = 'splashLogoDark';
+  static const String _fieldPwaEnabled = 'pwaEnabled';
+
+  // ============================================================
+  // 📋 راهنمای کامل فیلدها
+  // ============================================================
+  Map<String, String> _getFieldHelp() {
+    return {
+      _fieldDisplayName:
+          '✅ نامی که در صفحه نمایش داده می‌شود.\n'
+          '📌 این نام در بالای صفحه و در معرفی شما نمایش داده می‌شود.\n'
+          '📝 مثال: "وحید کرمی" یا "شرکت طراحی نوین"\n'
+          '⭐ این فیلد الزامی است و حتماً باید پر شود.',
+
+      _fieldBrandName:
+          '✅ نام برند یا نام تجاری شما.\n'
+          '📌 این نام به عنوان برند شما در صفحه نمایش داده می‌شود.\n'
+          '📝 مثال: "vahid.ink" یا "ali.design"\n'
+          '⭐ این فیلد الزامی است و حتماً باید پر شود.',
+
+      _fieldJobTitle:
+          '✅ عنوان شغلی یا تخصص اصلی شما.\n'
+          '📌 این عنوان به موتورهای جستجو می‌گوید شما چه کاری انجام می‌دهید.\n'
+          '📝 مثال: "تتو آرتیست" یا "گرافیست" یا "توسعه‌دهنده فلاتر"\n'
+          '💡 این فیلد اختیاری است اما برای سئو بسیار مفید است.',
+
+      _fieldDescription:
+          '✅ توضیحات کامل درباره شما، کسب‌وکار یا برندتان.\n'
+          '📌 این متن در صفحه و همچنین در نتایج جستجو نمایش داده می‌شود.\n'
+          '📝 شامل: سابقه کاری، تخصص‌ها، خدمات و هر آنچه کاربران باید بدانند.\n'
+          '💡 این فیلد اختیاری است اما برای معرفی کامل شما ضروری است.',
+
+      _fieldLocation:
+          '✅ موقعیت مکانی شما (شهر، استان یا کشور).\n'
+          '📌 به موتورهای جستجو کمک می‌کند شما را در جستجوهای محلی پیدا کنند.\n'
+          '📝 مثال: "تهران" یا "اصفهان" یا "Los Angeles"\n'
+          '💡 این فیلد اختیاری است اما برای سئو محلی مفید است.',
+
+      _fieldProfileUrl:
+          '✅ آدرس وب‌سایت یا پروفایل شما.\n'
+          '📌 فقط نام دامنه را وارد کنید (بدون https:// و بدون /).\n'
+          '📝 مثال: "vahidink.ir" یا "tmlinks.ir"\n'
+          '⭐ این فیلد الزامی است.\n'
+          '🔧 سیستم به صورت خودکار:\n'
+          '   • profileUrl: https://vahidink.ir\n'
+          '   • canonicalUrl: https://vahidink.ir/\n'
+          '💡 نیازی به وارد کردن https:// یا / نیست، سیستم خودکار انجام می‌دهد.\n'
+          '⚠️ توجه: با تغییر این آدرس، canonicalUrl نیز به‌روزرسانی می‌شود.',
+
+      _fieldSeoTitle:
+          '✅ عنوان صفحه برای موتورهای جستجو.\n'
+          '📌 این عنوان در نتایج جستجوی گوگل به عنوان لینک اصلی نمایش داده می‌شود.\n'
+          '📝 مثال: "وحید کرمی | Vahid Tattoo | تتو آرتیست تهران"\n'
+          '⚠️ حداکثر ۶۰ کاراکتر - اگر بیشتر باشد، گوگل آن را کوتاه می‌کند.\n'
+          '💡 اگر خالی بماند، از ترکیب نام و برند شما ساخته می‌شود.',
+
+      _fieldSeoDescription:
+          '✅ توضیحات متا برای موتورهای جستجو.\n'
+          '📌 این توضیحات در نتایج جستجوی گوگل زیر عنوان نمایش داده می‌شود.\n'
+          '📝 مثال: "وحید کرمی با برند vahid.ink، تتو آرتیست تهران..."\n'
+          '⚠️ حداکثر ۱۵۰-۱۶۰ کاراکتر - مهم‌ترین بخش برای جذب کاربر.\n'
+          '💡 اگر خالی بماند، از توضیحات اصلی شما ساخته می‌شود.\n'
+          '🎯 این متن باید جذاب باشد تا کاربر روی لینک شما کلیک کند.',
+
+      _fieldAlternateNames:
+          '✅ نام‌های جایگزین و نام‌های مستعار شما.\n'
+          '📌 نام‌هایی که دیگران با آنها شما را می‌شناسند.\n'
+          '📝 مثال: "Vahid Karami", "vahidink", "وحید اینک"\n'
+          '⚠️ حداکثر ۵ نام - با دکمه + اضافه کنید.\n'
+          '💡 این نام‌ها در Schema.org ثبت می‌شوند و به شناسایی بهتر شما کمک می‌کنند.',
+
+      _fieldSearchTerms:
+          '✅ عباراتی که می‌خواهید در گوگل با آنها پیدا شوید.\n'
+          '📌 عباراتی که کاربران برای پیدا کردن شما تایپ می‌کنند.\n'
+          '📝 مثال: "وحید کرمی تتو", "Vahid Tattoo", "تتو آرتیست تهران"\n'
+          '⚠️ حداکثر ۵ عبارت - واقعی و طبیعی باشد، نه اسپم.\n'
+          '💡 این عبارات در عنوان و توضیحات شما به صورت طبیعی استفاده می‌شوند.\n'
+          '🎯 هدف این است که گوگل بفهمد شما با چه عباراتی شناخته می‌شوید.',
+
+      _fieldKnowsAbout:
+          '✅ تخصص‌ها و مهارت‌های اصلی شما.\n'
+          '📌 موضوعاتی که در آنها تخصص دارید.\n'
+          '📝 مثال: "Full Color Tattoo", "Gray Wash Tattoo", "Dark Lettering"\n'
+          '⚠️ حداکثر ۵-۷ مورد - فقط تخصص‌های اصلی را وارد کنید.\n'
+          '💡 این موارد در Schema.org به عنوان knowsAbout ثبت می‌شوند.\n'
+          '🔍 به گوگل کمک می‌کند بفهمد در چه زمینه‌هایی فعالیت دارید.',
+
+      _fieldLauncherIcon:
+          '✅ آیکون برنامه - تصویری که به عنوان آیکون برنامه نمایش داده می‌شود.\n'
+          '📌 این تصویر در صفحه اصلی موبایل و دسکتاپ به عنوان آیکون برنامه دیده می‌شود.\n'
+          '📐 تصویر باید با پس‌زمینه سفید و لوگو در مرکز باشد.\n'
+          '📏 ابعاد پیشنهادی: ۵۱۲x۵۱۲ پیکسل\n'
+          '💡 برای انتخاب تصویر، روی دکمه + کلیک کنید.\n'
+          '⭐ این فیلد الزامی است - برای PWA و favicon استفاده می‌شود.',
+
+      _fieldSplashLogoLight:
+          '✅ لوگوی اسپلش برای تم روشن.\n'
+          '📌 تصویری که هنگام لود برنامه در حالت روشن نمایش داده می‌شود.\n'
+          '📐 تصویر باید بدون پس‌زمینه باشد (فقط خود لوگو).\n'
+          '💡 اگر لوگوی شما رنگی است، از همین تصویر برای تم تاریک هم استفاده می‌شود.\n'
+          '⭐ این فیلد الزامی است - برای اسپلش اسکرین استفاده می‌شود.',
+
+      _fieldSplashLogoDark:
+          '✅ لوگوی اسپلش برای تم تاریک.\n'
+          '📌 تصویری که هنگام لود برنامه در حالت تاریک نمایش داده می‌شود.\n'
+          '📐 تصویر باید بدون پس‌زمینه باشد (فقط خود لوگو).\n'
+          '📝 اگر لوگوی شما مشکی است، لوگوی سفید برای تم تاریک قرار دهید.\n'
+          '💡 اگر خالی بماند، از لوگوی تم روشن استفاده می‌شود.\n'
+          '🔵 این فیلد اختیاری است - فقط در صورت نیاز پر کنید.',
+
+      _fieldPwaEnabled:
+          '✅ فعال یا غیرفعال کردن قابلیت PWA.\n'
+          '📌 PWA به کاربران اجازه می‌دهد برنامه را روی موبایل نصب کنند.\n'
+          '📱 وقتی فعال باشد، کاربر می‌تواند برنامه را به صفحه اصلی اضافه کند.\n'
+          '💡 پیش‌فرض: فعال (روشن)\n'
+          '🔵 این فیلد اختیاری است - می‌توانید آن را غیرفعال کنید.',
+    };
+  }
+
+  // ============================================================
+  // 🔥 تبدیل List به JSON String - نسخه Generic
+  // ============================================================
+  String _listToJson<T>(List<T> list) {
+    final stringList = list.map((e) => e.toString()).toList();
+    return jsonEncode(stringList);
+  }
+
+  // ============================================================
+  // ۲. پارس کننده JSON Array
+  // ============================================================
+  List<String> _parseJsonArray(dynamic value) {
+    if (value == null) return [];
+    if (value is List) {
+      return value.map((e) => e.toString()).toList();
+    }
+    if (value is String) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is List) {
+          return decoded.map((e) => e.toString()).toList();
+        }
+      } catch (_) {
+        // اگر خطا بود، خالی برگردون
+      }
+    }
+    return [];
+  }
+
+  // ============================================================
+  // ۱. مقداردهی اولیه و بارگذاری داده
+  // ============================================================
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final profileId = SharedPrefManager.userId;
+      _profileId = profileId;
+
+      final response = await AppwriteService.databases.listDocuments(
+        databaseId: AppwriteService.databaseId,
+        collectionId: 'seo_profiles',
+        queries: [Query.equal('profile_id', profileId), Query.limit(1)],
+      );
+
+      if (response.documents.isNotEmpty) {
+        final doc = response.documents.first;
+        _documentId = doc.$id;
+
+        _displayName = doc.data[_fieldDisplayName]?.toString() ?? '';
+        _brandName = doc.data[_fieldBrandName]?.toString() ?? '';
+        _jobTitle = doc.data[_fieldJobTitle]?.toString() ?? '';
+        _description = doc.data[_fieldDescription]?.toString() ?? '';
+        _location = doc.data[_fieldLocation]?.toString() ?? '';
+        _profileUrl = doc.data[_fieldProfileUrl]?.toString() ?? '';
+
+        _seoTitle = doc.data[_fieldSeoTitle]?.toString() ?? '';
+        _seoDescription = doc.data[_fieldSeoDescription]?.toString() ?? '';
+
+        // 🔥 پارس کردن JSON Arrays
+        _alternateNames = _parseJsonArray(doc.data[_fieldAlternateNames]);
+        _searchTerms = _parseJsonArray(doc.data[_fieldSearchTerms]);
+        _knowsAbout = _parseJsonArray(doc.data[_fieldKnowsAbout]);
+
+        _launcherIcon = doc.data[_fieldLauncherIcon]?.toString() ?? '';
+        _splashLogoLight = doc.data[_fieldSplashLogoLight]?.toString() ?? '';
+        _splashLogoDark = doc.data[_fieldSplashLogoDark]?.toString() ?? '';
+
+        _pwaEnabled = doc.data[_fieldPwaEnabled] ?? true;
+
+        // 🆕 بارگذاری فیلدهای جدید
+        _googleVerificationUrl =
+            doc.data[_fieldGoogleVerificationUrl]?.toString() ?? '';
+        _robotsUrl = doc.data[_fieldRobotsUrl]?.toString() ?? '';
+        _sitemapUrl = doc.data[_fieldSitemapUrl]?.toString() ?? '';
+      }
+    } catch (e) {
+      print('❌ Error loading SEO profile: $e');
+      _showSnackbar('خطا', 'خطا در بارگذاری اطلاعات: $e', isError: true);
+    }
+
+    setState(() {
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _saveField(String fieldKey, dynamic value) async {
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      // 🔥 اگر فیلد JSON هست، به String تبدیل کن
+      dynamic finalValue = value;
+      if (fieldKey == _fieldAlternateNames ||
+          fieldKey == _fieldSearchTerms ||
+          fieldKey == _fieldKnowsAbout) {
+        if (value is List) {
+          finalValue = _listToJson(value);
+        }
+      }
+
+      final data = <String, dynamic>{fieldKey: finalValue};
+
+      if (_documentId.isNotEmpty) {
+        await AppwriteService.databases.updateDocument(
+          databaseId: AppwriteService.databaseId,
+          collectionId: 'seo_profiles',
+          documentId: _documentId,
+          data: data,
+        );
+      } else {
+        data['profile_id'] = _profileId;
+        final response = await AppwriteService.databases.createDocument(
+          databaseId: AppwriteService.databaseId,
+          collectionId: 'seo_profiles',
+          documentId: ID.unique(),
+          data: data,
+        );
+        _documentId = response.$id;
+      }
+
+      // ✅ به‌روزرسانی متغیر محلی با Type Casting صحیح
+      switch (fieldKey) {
+        case _fieldDisplayName:
+          _displayName = value.toString();
+          break;
+        case _fieldBrandName:
+          _brandName = value.toString();
+          break;
+        case _fieldJobTitle:
+          _jobTitle = value.toString();
+          break;
+        case _fieldDescription:
+          _description = value.toString();
+          break;
+        case _fieldLocation:
+          _location = value.toString();
+          break;
+        case _fieldProfileUrl:
+          _profileUrl = value.toString();
+          break;
+        case _fieldSeoTitle:
+          _seoTitle = value.toString();
+          break;
+        case _fieldSeoDescription:
+          _seoDescription = value.toString();
+          break;
+        case _fieldCanonicalUrl:
+          // این فیلد فقط برای ذخیره خودکار استفاده میشه
+          break;
+
+        // 🔥 فیلدهای JSON - با Cast صریح به List<String>
+        case _fieldAlternateNames:
+          _alternateNames = (value is List) ? value.cast<String>() : [];
+          break;
+
+        case _fieldSearchTerms:
+          _searchTerms = (value is List) ? value.cast<String>() : [];
+          break;
+
+        case _fieldKnowsAbout:
+          _knowsAbout = (value is List) ? value.cast<String>() : [];
+          break;
+
+        case _fieldLauncherIcon:
+          _launcherIcon = value.toString();
+          break;
+        case _fieldSplashLogoLight:
+          _splashLogoLight = value.toString();
+          break;
+        case _fieldSplashLogoDark:
+          _splashLogoDark = value.toString();
+          break;
+        case _fieldPwaEnabled:
+          _pwaEnabled = value == 'true' || value == true;
+          break;
+        // در switch case اضافه کن:
+
+        case _fieldGoogleVerificationUrl:
+          _googleVerificationUrl = value.toString();
+          break;
+        case _fieldRobotsUrl:
+          _robotsUrl = value.toString();
+          break;
+        case _fieldSitemapUrl:
+          _sitemapUrl = value.toString();
+          break;
+      }
+
+      _showSnackbar('موفقیت', '✅ اطلاعات با موفقیت ذخیره شد');
+    } catch (e) {
+      print('❌ Error saving field $fieldKey: $e');
+      _showSnackbar('خطا', 'خطا در ذخیره: $e', isError: true);
+    }
+
+    setState(() {
+      _isSaving = false;
+    });
+  }
+
+  // ============================================================
+  // ۵. دیالوگ افزودن آیتم به Chips
+  // ============================================================
+  void _showAddChipDialog(String fieldKey, String label, List<String> items) {
+    final TextEditingController controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text('افزودن به $label'),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: 'مقدار را وارد کنید...',
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (value) {
+              if (value.isNotEmpty) {
+                setState(() {
+                  items.add(value.trim());
+                });
+                _saveField(fieldKey, items);
+                Navigator.pop(context);
+              }
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('لغو'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) {
+                  setState(() {
+                    items.add(value);
+                  });
+                  _saveField(fieldKey, items);
+                  Navigator.pop(context);
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.indigo.shade700,
+              ),
+              child: const Text('افزودن'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // ============================================================
+  // ۶. انتخابگر تصویر با Arvan
+  // ============================================================
+  void _showImagePicker(String fieldKey, String currentValue) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _getFieldLabel(fieldKey),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ImagePickerWithUpload(
+                  initialImageUrl: currentValue.isNotEmpty
+                      ? currentValue
+                      : null,
+                  onImageUploaded: (url) async {
+                    Navigator.pop(context);
+                    await _saveField(fieldKey, url);
+                  },
+                  onImageDeleted: () async {
+                    Navigator.pop(context);
+                    await _saveField(fieldKey, '');
+                  },
+                  width: 200,
+                  height: 200,
+                  fit: BoxFit.contain,
+                  placeHolderIcon: Typicons.picture,
+                  uploadFolder: 'seo_profiles',
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'برای انتخاب یا آپلود تصویر کلیک کنید',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+                if (currentValue.isNotEmpty)
+                  TextButton(
+                    onPressed: () async {
+                      Navigator.pop(context);
+                      await _saveField(fieldKey, '');
+                    },
+                    child: const Text(
+                      '🗑️ حذف تصویر',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ============================================================
+  // 📝 مودال ویرایش URL با پیش‌نمایش
+  // ============================================================
+  void _showUrlEditModal({
+    required String fieldKey,
+    required String label,
+    required String currentValue,
+    required IconData icon,
+  }) {
+    final TextEditingController controller = TextEditingController(
+      text: currentValue,
+    );
+
+    String previewProfileUrl = '';
+    String previewCanonicalUrl = '';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            // محاسبه پیش‌نمایش
+            final input = controller.text.trim();
+            if (input.isNotEmpty) {
+              previewProfileUrl = _buildProfileUrl(input);
+              previewCanonicalUrl = _buildCanonicalUrl(input);
+            } else {
+              previewProfileUrl = '';
+              previewCanonicalUrl = '';
+            }
+
+            return Container(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ویرایش $label',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'فقط نام دامنه را وارد کنید (مثل: tmlinks.ir)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // فیلد ورودی
+                      TextField(
+                        controller: controller,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'آدرس دامنه',
+                          prefixIcon: Icon(Typicons.link, color: Colors.indigo),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                          ),
+                          hintText: 'مثال: tmlinks.ir',
+                          filled: true,
+                          fillColor: Colors.grey,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // 🔥 پیش‌نمایش URLهای ساخته شده
+                      if (controller.text.trim().isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.green.shade200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '🔮 پیش‌نمایش آدرس‌های ساخته شده:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '📌 profileUrl:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    Text(
+                                      previewProfileUrl,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.indigo.shade700,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '📌 canonicalUrl:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    Text(
+                                      previewCanonicalUrl,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.indigo.shade700,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Typicons.info,
+                                      size: 16,
+                                      color: Colors.blue,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '💡 با ذخیره، هر دو آدرس به صورت خودکار ساخته می‌شوند.',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.blue.shade700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+
+                      // دکمه‌ها
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () async {
+                                final value = controller.text.trim();
+                                if (value.isEmpty) {
+                                  _showSnackbar(
+                                    'خطا',
+                                    'لطفاً آدرس را وارد کنید',
+                                    isError: true,
+                                  );
+                                  return;
+                                }
+
+                                Navigator.pop(context);
+
+                                // 🔥 ذخیره profileUrl
+                                await _saveField(_fieldProfileUrl, value);
+
+                                // 🔥 ساخت و ذخیره canonicalUrl
+                                final canonical = _buildCanonicalUrl(value);
+                                await _saveField(_fieldCanonicalUrl, canonical);
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.indigo.shade700,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                elevation: 2,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                              ),
+                              child: const Text(
+                                '💾 ذخیره',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(context),
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                              ),
+                              child: const Text(
+                                'لغو',
+                                style: TextStyle(fontSize: 16),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ============================================================
+  // ۷. مودال ویرایش متن
+  // ============================================================
+  void _showEditModal({
+    required String fieldKey,
+    required String label,
+    required String currentValue,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
+    int? maxLength,
+    String? hintText,
+    bool isSwitch = false,
+    bool switchValue = false,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return _EditFieldBottomSheetSeo(
+          fieldKey: fieldKey,
+          label: label,
+          currentValue: currentValue,
+          icon: icon,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          maxLength: maxLength,
+          hintText: hintText,
+          isSwitch: isSwitch,
+          switchValue: switchValue,
+          onSave: _saveField,
+        );
+      },
+    );
+  }
+
+  // ============================================================
+  // ۸. دریافت نام فیلد
+  // ============================================================
+  String _getFieldLabel(String key) {
+    final labels = {
+      _fieldDisplayName: 'نام نمایشی',
+      _fieldBrandName: 'نام برند',
+      _fieldJobTitle: 'عنوان شغلی',
+      _fieldDescription: 'توضیحات',
+      _fieldLocation: 'موقعیت مکانی',
+      _fieldProfileUrl: 'آدرس پروفایل',
+      _fieldSeoTitle: 'عنوان سئو',
+      _fieldSeoDescription: 'توضیحات سئو',
+      _fieldAlternateNames: 'نام‌های جایگزین',
+      _fieldSearchTerms: 'عبارات جستجو',
+      _fieldKnowsAbout: 'تخصص‌ها',
+      _fieldLauncherIcon: 'آیکون لانچر',
+      _fieldSplashLogoLight: 'لوگوی اسپلش (تم روشن)',
+      _fieldSplashLogoDark: 'لوگوی اسپلش (تم تاریک)',
+      _fieldPwaEnabled: 'فعال بودن PWA',
+    };
+    return labels[key] ?? key;
+  }
+
+  // ============================================================
+  // ۹. نمایش پیام
+  // ============================================================
+  void _showSnackbar(String title, String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$title: $message'),
+        backgroundColor: isError ? Colors.red : Colors.green,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 📝 ویجت فیلد متنی با راهنمای کامل
+  // ============================================================
+  Widget _buildTextFieldTile({
+    required String fieldKey,
+    required String label,
+    required String value,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
+    int? maxLength,
+  }) {
+    final helpText = _getFieldHelp()[fieldKey] ?? '';
+
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(icon, color: Colors.indigo.shade700),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // مقدار فعلی
+              Text(
+                value.isNotEmpty ? value : 'خالی',
+                style: TextStyle(
+                  color: value.isNotEmpty
+                      ? Colors.black87
+                      : Colors.grey.shade500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              // ✅ راهنمای کامل
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.indigo.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.indigo.shade200, width: 0.5),
+                ),
+                child: Text(
+                  helpText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey.shade700,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          trailing: IconButton(
+            icon: Icon(
+              value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+              color: Colors.indigo,
+            ),
+            onPressed: () => _showEditModal(
+              fieldKey: fieldKey,
+              label: label,
+              currentValue: value,
+              icon: icon,
+              keyboardType: keyboardType,
+              maxLines: maxLines,
+              maxLength: maxLength,
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  // ============================================================
+  // 📝 ویجت فیلد ProfileUrl با نمایش خودکار canonicalUrl
+  // ============================================================
+  Widget _buildProfileUrlTile({
+    required String fieldKey,
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    final helpText = _getFieldHelp()[fieldKey] ?? '';
+
+    // محاسبه URLهای ساخته شده
+    String builtProfileUrl = '';
+    String builtCanonicalUrl = '';
+
+    if (value.isNotEmpty) {
+      builtProfileUrl = _buildProfileUrl(value);
+      builtCanonicalUrl = _buildCanonicalUrl(value);
+    }
+
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(icon, color: Colors.indigo.shade700),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // مقدار ورودی کاربر
+              Text(
+                value.isNotEmpty ? value : 'خالی',
+                style: TextStyle(
+                  color: value.isNotEmpty
+                      ? Colors.black87
+                      : Colors.grey.shade500,
+                ),
+              ),
+
+              // 🔥 نمایش URLهای ساخته شده (فقط-خواندنی)
+              if (value.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.green.shade200),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle,
+                            color: Colors.green,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '✅ آدرس‌های ساخته شده (فقط-خواندنی):',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Text(
+                            '🔗 profileUrl: ',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                          Text(
+                            builtProfileUrl,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.indigo.shade700,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          const Text(
+                            '🔗 canonicalUrl: ',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                          Text(
+                            builtCanonicalUrl,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.indigo.shade700,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 6),
+              // راهنما
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.indigo.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.indigo.shade200, width: 0.5),
+                ),
+                child: Text(
+                  helpText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey.shade700,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          trailing: IconButton(
+            icon: Icon(
+              value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+              color: Colors.indigo,
+            ),
+            onPressed: () => _showUrlEditModal(
+              fieldKey: fieldKey,
+              label: label,
+              currentValue: value,
+              icon: icon,
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  // ============================================================
+  // 📝 ویجت Chips Input با راهنما
+  // ============================================================
+  Widget _buildChipsField({
+    required String fieldKey,
+    required String label,
+    required List<String> items,
+    required IconData icon,
+    String hint = 'مقدار را وارد کنید و Enter بزنید',
+  }) {
+    final helpText = _getFieldHelp()[fieldKey] ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          leading: Icon(icon, color: Colors.indigo.shade700),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              items.isEmpty
+                  ? Text(
+                      'هیچ آیتمی اضافه نشده',
+                      style: TextStyle(
+                        color: Colors.grey.shade500,
+                        fontSize: 12,
+                      ),
+                    )
+                  : Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: items.map((item) {
+                        return Chip(
+                          label: Text(
+                            item,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          deleteIcon: const Icon(Icons.close, size: 16),
+                          onDeleted: () {
+                            setState(() {
+                              items.remove(item);
+                            });
+                            _saveField(fieldKey, items);
+                          },
+                          backgroundColor: Colors.indigo.shade50,
+                          side: BorderSide(color: Colors.indigo.shade200),
+                        );
+                      }).toList(),
+                    ),
+              const SizedBox(height: 4),
+              Text(
+                helpText,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey.shade500,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+          trailing: IconButton(
+            icon: const Icon(Typicons.plus_outline, color: Colors.indigo),
+            onPressed: () => _showAddChipDialog(fieldKey, label, items),
+            tooltip: 'افزودن آیتم',
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  // ============================================================
+  // 🖼️ ویجت نمایش تصویر با راهنما
+  // ============================================================
+  Widget _buildImageField({
+    required String fieldKey,
+    required String label,
+    required String value,
+    required IconData icon,
+    bool isDarkLogo = false,
+  }) {
+    final helpText = _getFieldHelp()[fieldKey] ?? '';
+
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(icon, color: Colors.indigo.shade700),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              value.isEmpty
+                  ? Text(
+                      'تصویری انتخاب نشده',
+                      style: TextStyle(
+                        color: Colors.grey.shade500,
+                        fontSize: 12,
+                      ),
+                    )
+                  : Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            value,
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                width: 50,
+                                height: 50,
+                                color: Colors.grey.shade200,
+                                child: Icon(
+                                  Typicons.picture,
+                                  color: Colors.grey.shade400,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isDarkLogo ? 'لوگوی تم تاریک' : 'تصویر',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+              const SizedBox(height: 4),
+              Text(
+                helpText,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey.shade500,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+          trailing: IconButton(
+            icon: Icon(
+              value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+              color: Colors.indigo,
+            ),
+            onPressed: () => _showImagePicker(fieldKey, value),
+            tooltip: value.isNotEmpty ? 'ویرایش تصویر' : 'افزودن تصویر',
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  // ============================================================
+  // ⚙️ ویجت Switch با راهنما
+  // ============================================================
+  Widget _buildSwitchTile({
+    required String fieldKey,
+    required String label,
+    required bool value,
+    required IconData icon,
+  }) {
+    final helpText = _getFieldHelp()[fieldKey] ?? '';
+
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(icon, color: Colors.indigo.shade700),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value ? 'فعال ✅' : 'غیرفعال ❌',
+                style: TextStyle(color: value ? Colors.green : Colors.red),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                helpText,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey.shade500,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+          trailing: Switch(
+            value: value,
+            onChanged: (newValue) {
+              _saveField(fieldKey, newValue);
+            },
+            activeColor: Colors.indigo,
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  // ============================================================
+  // Build
+  // ============================================================
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('مدیریت سئو پروفایل'),
+        backgroundColor: Colors.indigo.shade700,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Typicons.arrows_cw),
+            onPressed: _loadData,
+            tooltip: 'به‌روزرسانی',
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ===== توضیحات =====
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.indigo.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.indigo.shade200),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Typicons.info_outline, color: Colors.indigo),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'این اطلاعات برای سئو و شخصی‌سازی صفحه شما استفاده می‌شود.',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ===== تصاویر =====
+                  const Text(
+                    '📸 تصاویر',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Column(
+                      children: [
+                        _buildImageField(
+                          fieldKey: _fieldLauncherIcon,
+                          label: 'آیکون لانچر',
+                          value: _launcherIcon,
+                          icon: Typicons.export_icon,
+                        ),
+                        _buildImageField(
+                          fieldKey: _fieldSplashLogoLight,
+                          label: 'لوگوی اسپلش (تم روشن)',
+                          value: _splashLogoLight,
+                          icon: Typicons.sun,
+                        ),
+                        _buildImageField(
+                          fieldKey: _fieldSplashLogoDark,
+                          label: 'لوگوی اسپلش (تم تاریک)',
+                          value: _splashLogoDark,
+                          icon: Typicons.feather,
+                          isDarkLogo: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ===== اطلاعات اصلی =====
+                  const Text(
+                    '📋 اطلاعات اصلی',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Column(
+                      children: [
+                        _buildTextFieldTile(
+                          fieldKey: _fieldDisplayName,
+                          label: 'نام نمایشی',
+                          value: _displayName,
+                          icon: Typicons.user,
+                        ),
+                        _buildTextFieldTile(
+                          fieldKey: _fieldBrandName,
+                          label: 'نام برند',
+                          value: _brandName,
+                          icon: Typicons.briefcase,
+                        ),
+                        _buildTextFieldTile(
+                          fieldKey: _fieldJobTitle,
+                          label: 'عنوان شغلی',
+                          value: _jobTitle,
+                          icon: Typicons.briefcase,
+                        ),
+                        _buildTextFieldTile(
+                          fieldKey: _fieldDescription,
+                          label: 'توضیحات',
+                          value: _description,
+                          icon: Typicons.pencil,
+                          maxLines: 3,
+                          maxLength: 5000,
+                        ),
+                        _buildTextFieldTile(
+                          fieldKey: _fieldLocation,
+                          label: 'موقعیت مکانی',
+                          value: _location,
+                          icon: Typicons.location,
+                        ),
+                        // 🔥 فیلد ProfileUrl با نمایش خودکار canonicalUrl
+                        _buildProfileUrlTile(
+                          fieldKey: _fieldProfileUrl,
+                          label: 'آدرس پروفایل',
+                          value: _profileUrl,
+                          icon: Typicons.link,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ===== اطلاعات سئو =====
+                  const Text(
+                    '🔍 اطلاعات سئو',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Column(
+                      children: [
+                        _buildTextFieldTile(
+                          fieldKey: _fieldSeoTitle,
+                          label: 'عنوان سئو',
+                          value: _seoTitle,
+                          icon: Typicons.ticket,
+                          maxLength: 200,
+                        ),
+                        _buildTextFieldTile(
+                          fieldKey: _fieldSeoDescription,
+                          label: 'توضیحات سئو',
+                          value: _seoDescription,
+                          icon: Typicons.doc_text,
+                          maxLines: 2,
+                          maxLength: 500,
+                        ),
+                        // ❌ _fieldCanonicalUrl حذف شد - کاربر آن را نمی‌بیند
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ===== اطلاعات تکمیلی (JSON Arrays) =====
+                  const Text(
+                    '📌 اطلاعات تکمیلی',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Column(
+                      children: [
+                        _buildChipsField(
+                          fieldKey: _fieldAlternateNames,
+                          label: 'نام‌های جایگزین',
+                          items: _alternateNames,
+                          icon: Typicons.user_add,
+                        ),
+                        _buildChipsField(
+                          fieldKey: _fieldSearchTerms,
+                          label: 'عبارات جستجو',
+                          items: _searchTerms,
+                          icon: Typicons.search,
+                        ),
+                        _buildChipsField(
+                          fieldKey: _fieldKnowsAbout,
+                          label: 'تخصص‌ها',
+                          items: _knowsAbout,
+                          icon: Typicons.flag,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ===== تنظیمات =====
+                  const Text(
+                    '⚙️ تنظیمات',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Card(
+                    child: Column(
+                      children: [
+                        _buildSwitchTile(
+                          fieldKey: _fieldPwaEnabled,
+                          label: 'فعال بودن PWA',
+                          value: _pwaEnabled,
+                          icon: Typicons.mobile,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+                  if (_documentId.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Typicons.check_outline,
+                            color: Colors.green,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'شناسه سند: $_documentId',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // در بخش build، بعد از تنظیمات (⚙️ تنظیمات) اضافه کن:
+                  const SizedBox(height: 16),
+
+                  // ===== مدیریت فایل‌های سئو =====
+                  const Text(
+                    '🌐 مدیریت فایل‌های سئو',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // ۱. فایل تأیید گوگل
+                  _buildGoogleVerificationSection(),
+
+                  // ۲. robots.txt
+                  _buildRobotsSection(),
+
+                  // ۳. sitemap.xml
+                  _buildSitemapSection(),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+// ============================================================
+// 📝 باتم‌شیت ویرایش فیلد
+// ============================================================
+class _EditFieldBottomSheetSeo extends StatefulWidget {
+  final String fieldKey;
+  final String label;
+  final String currentValue;
+  final IconData icon;
+  final TextInputType keyboardType;
+  final int maxLines;
+  final int? maxLength;
+  final String? hintText;
+  final bool isSwitch;
+  final bool switchValue;
+  final Future<void> Function(String key, dynamic value) onSave;
+
+  const _EditFieldBottomSheetSeo({
+    required this.fieldKey,
+    required this.label,
+    required this.currentValue,
+    required this.icon,
+    this.keyboardType = TextInputType.text,
+    this.maxLines = 1,
+    this.maxLength,
+    this.hintText,
+    this.isSwitch = false,
+    this.switchValue = false,
+    required this.onSave,
+  });
+
+  @override
+  State<_EditFieldBottomSheetSeo> createState() =>
+      _EditFieldBottomSheetStateSeo();
+}
+
+class _EditFieldBottomSheetStateSeo extends State<_EditFieldBottomSheetSeo> {
+  late final TextEditingController _textController;
+  late final FocusNode _focusNode;
+  late bool _switchValue;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _textController = TextEditingController(text: widget.currentValue);
+    _focusNode = FocusNode();
+    _switchValue = widget.switchValue;
+
+    if (!widget.isSwitch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ویرایش ${widget.label}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (widget.isSwitch) _buildSwitchField() else _buildTextField(),
+
+              const SizedBox(height: 16),
+              _buildActionButtons(),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSwitchField() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.label,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Text(
+                  _switchValue ? '✅ فعال' : '❌ غیرفعال',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: _switchValue ? Colors.green : Colors.red,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: _switchValue,
+            onChanged: (value) => setState(() => _switchValue = value),
+            activeColor: Colors.indigo,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField() {
+    return TextField(
+      controller: _textController,
+      focusNode: _focusNode,
+      autofocus: true,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        prefixIcon: Icon(widget.icon, color: Colors.indigo),
+        border: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+        hintText: widget.hintText ?? 'لطفاً ${widget.label} را وارد کنید',
+        counterText: widget.maxLength != null ? null : '',
+        filled: true,
+        fillColor: Colors.grey.shade50,
+      ),
+      keyboardType: widget.keyboardType,
+      maxLines: widget.maxLines,
+      maxLength: widget.maxLength,
+    );
+  }
+
+  Widget _buildActionButtons() {
+    return Row(
+      children: [
+        Expanded(
+          child: ElevatedButton(
+            onPressed: _isSaving
+                ? null
+                : () async {
+                    setState(() => _isSaving = true);
+                    Navigator.pop(context);
+                    if (widget.isSwitch) {
+                      await widget.onSave(widget.fieldKey, _switchValue);
+                    } else {
+                      final value = _textController.text.trim();
+                      if (value.isEmpty && widget.fieldKey != 'description') {
+                        _showSnackbar(
+                          'خطا',
+                          'لطفاً مقدار را وارد کنید',
+                          isError: true,
+                        );
+                        setState(() => _isSaving = false);
+                        return;
+                      }
+                      await widget.onSave(widget.fieldKey, value);
+                    }
+                  },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo.shade700,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 2,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: const Text(
+              '💾 ذخیره',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () => Navigator.pop(context),
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: const Text('لغو', style: TextStyle(fontSize: 16)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showSnackbar(String title, String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$title: $message'),
+        backgroundColor: isError ? Colors.red : Colors.green,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+}
+
+// class SeoProfileScreen extends StatefulWidget {
+//   const SeoProfileScreen({super.key});
+//
+//   @override
+//   State<SeoProfileScreen> createState() => _SeoProfileScreenState();
+// }
+//
+// class _SeoProfileScreenState extends State<SeoProfileScreen> {
+// // ============================================================
+// // 📋 راهنمای کامل فیلدها - نسخه نهایی
+// // ============================================================
+// // ============================================================
+// // 📋 کلیدهای فیلدها
+// // ============================================================
+//
+//   static const String _fieldDisplayName = 'displayName';
+//   static const String _fieldBrandName = 'brandName';
+//   static const String _fieldJobTitle = 'jobTitle';
+//   static const String _fieldDescription = 'description';
+//   static const String _fieldLocation = 'location';
+//   static const String _fieldProfileUrl = 'profileUrl';
+//   static const String _fieldSeoTitle = 'seoTitle';
+//   static const String _fieldSeoDescription = 'seoDescription';
+//   static const String _fieldCanonicalUrl = 'canonicalUrl';
+//   static const String _fieldAlternateNames = 'alternateNames';
+//   static const String _fieldSearchTerms = 'searchTerms';
+//   static const String _fieldKnowsAbout = 'knowsAbout';
+//   static const String _fieldLauncherIcon = 'launcherIcon';
+//   static const String _fieldSplashLogoLight = 'splashLogoLight';
+//   static const String _fieldSplashLogoDark = 'splashLogoDark';
+//   static const String _fieldPwaEnabled = 'pwaEnabled';
+//
+// // ============================================================
+// // 🔧 متدهای کمکی برای ساخت URL
+// // ============================================================
+//
+//   /// 🔥 ساخت URL کامل با https://
+//   String _buildProfileUrl(String input) {
+//     String url = input.trim();
+//
+//     // اگر خالی بود، خالی برگردون
+//     if (url.isEmpty) return '';
+//
+//     // حذف https:// یا http:// اگر وجود داشته باشه
+//     url = url.replaceFirst(RegExp(r'^https?://'), '');
+//
+//     // حذف / انتها
+//     url = url.replaceFirst(RegExp(r'/$'), '');
+//
+//     // اضافه کردن https://
+//     return 'https://$url';
+//   }
+//
+//   /// 🔥 ساخت Canonical URL با https:// و / در انتها
+//   String _buildCanonicalUrl(String profileUrl) {
+//     if (profileUrl.isEmpty) return '';
+//
+//     // از متد _buildProfileUrl استفاده کن تا مطمئن بشی درست هست
+//     String url = _buildProfileUrl(profileUrl);
+//
+//     // اگر آخرش / نبود، اضافه کن
+//     if (!url.endsWith('/')) {
+//       url = '$url/';
+//     }
+//
+//     return url;
+//   }
+//
+//   /// 🔥 بررسی و نرمال‌سازی URL
+//   String _normalizeUrl(String input) {
+//     String url = input.trim();
+//     if (url.isEmpty) return '';
+//
+//     // اگر با http:// یا https:// شروع نشده بود، اضافه کن
+//     if (!url.startsWith('http://') && !url.startsWith('https://')) {
+//       url = 'https://$url';
+//     }
+//
+//     return url;
+//   }
+//
+// // ============================================================
+// // 📝 ویجت فیلد ProfileUrl با راهنمای ویژه
+// // ============================================================
+//
+//   Widget _buildProfileUrlTile({
+//     required String fieldKey,
+//     required String label,
+//     required String value,
+//     required IconData icon,
+//   }) {
+//     final helpText = _getFieldHelp()[fieldKey] ?? '';
+//
+//     // محاسبه URLهای ساخته شده
+//     String displayValue = value;
+//     String builtProfileUrl = '';
+//     String builtCanonicalUrl = '';
+//
+//     if (value.isNotEmpty) {
+//       builtProfileUrl = _buildProfileUrl(value);
+//       builtCanonicalUrl = _buildCanonicalUrl(value);
+//     }
+//
+//     return Column(
+//       children: [
+//         ListTile(
+//           leading: Icon(icon, color: Colors.indigo.shade700),
+//           title: Text(
+//             label,
+//             style: const TextStyle(fontWeight: FontWeight.bold),
+//           ),
+//           subtitle: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               // مقدار ورودی کاربر
+//               Text(
+//                 value.isNotEmpty ? value : 'خالی',
+//                 style: TextStyle(
+//                   color: value.isNotEmpty ? Colors.black87 : Colors.grey.shade500,
+//                 ),
+//               ),
+//
+//               // 🔥 نمایش URLهای ساخته شده
+//               if (value.isNotEmpty) ...[
+//                 const SizedBox(height: 4),
+//                 Container(
+//                   padding: const EdgeInsets.all(8),
+//                   decoration: BoxDecoration(
+//                     color: Colors.green.shade50,
+//                     borderRadius: BorderRadius.circular(8),
+//                     border: Border.all(color: Colors.green.shade200),
+//                   ),
+//                   child: Column(
+//                     crossAxisAlignment: CrossAxisAlignment.start,
+//                     children: [
+//                       Row(
+//                         children: [
+//                           Icon(Icons.check_circle, color: Colors.green, size: 14),
+//                           const SizedBox(width: 4),
+//                           Text(
+//                             '✅ آدرس ساخته شده:',
+//                             style: TextStyle(
+//                               fontSize: 11,
+//                               fontWeight: FontWeight.bold,
+//                               color: Colors.green.shade700,
+//                             ),
+//                           ),
+//                         ],
+//                       ),
+//                       const SizedBox(height: 2),
+//                       Text(
+//                         '🔗 profileUrl: $builtProfileUrl',
+//                         style: TextStyle(
+//                           fontSize: 11,
+//                           color: Colors.green.shade600,
+//                         ),
+//                       ),
+//                       Text(
+//                         '🔗 canonicalUrl: $builtCanonicalUrl',
+//                         style: TextStyle(
+//                           fontSize: 11,
+//                           color: Colors.green.shade600,
+//                         ),
+//                       ),
+//                     ],
+//                   ),
+//                 ),
+//               ],
+//
+//               const SizedBox(height: 6),
+//               // راهنما
+//               Container(
+//                 padding: const EdgeInsets.all(8),
+//                 decoration: BoxDecoration(
+//                   color: Colors.indigo.shade50,
+//                   borderRadius: BorderRadius.circular(8),
+//                   border: Border.all(color: Colors.indigo.shade200, width: 0.5),
+//                 ),
+//                 child: Text(
+//                   helpText,
+//                   style: TextStyle(
+//                     fontSize: 11,
+//                     color: Colors.grey.shade700,
+//                     height: 1.5,
+//                   ),
+//                 ),
+//               ),
+//             ],
+//           ),
+//           trailing: IconButton(
+//             icon: Icon(
+//               value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+//               color: Colors.indigo,
+//             ),
+//             onPressed: () => _showUrlEditModal(
+//               fieldKey: fieldKey,
+//               label: label,
+//               currentValue: value,
+//               icon: icon,
+//             ),
+//           ),
+//         ),
+//         const Divider(height: 1),
+//       ],
+//     );
+//   }
+//
+// // ============================================================
+// // 📝 مودال ویرایش URL با پیش‌نمایش
+// // ============================================================
+//
+//   void _showUrlEditModal({
+//     required String fieldKey,
+//     required String label,
+//     required String currentValue,
+//     required IconData icon,
+//   }) {
+//     final TextEditingController controller = TextEditingController(
+//       text: currentValue,
+//     );
+//
+//     String previewProfileUrl = '';
+//     String previewCanonicalUrl = '';
+//
+//     showModalBottomSheet(
+//       context: context,
+//       isScrollControlled: true,
+//       backgroundColor: Colors.transparent,
+//       builder: (context) {
+//         return StatefulBuilder(
+//           builder: (context, setState) {
+//             // محاسبه پیش‌نمایش
+//             final input = controller.text.trim();
+//             if (input.isNotEmpty) {
+//               previewProfileUrl = _buildProfileUrl(input);
+//               previewCanonicalUrl = _buildCanonicalUrl(input);
+//             } else {
+//               previewProfileUrl = '';
+//               previewCanonicalUrl = '';
+//             }
+//
+//             return Container(
+//               padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+//               decoration: const BoxDecoration(
+//                 color: Colors.white,
+//                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+//               ),
+//               child: SafeArea(
+//                 top: false,
+//                 child: SingleChildScrollView(
+//                   child: Column(
+//                     mainAxisSize: MainAxisSize.min,
+//                     crossAxisAlignment: CrossAxisAlignment.start,
+//                     children: [
+//                       Text(
+//                         'ویرایش $label',
+//                         style: const TextStyle(
+//                           fontSize: 20,
+//                           fontWeight: FontWeight.bold,
+//                         ),
+//                       ),
+//                       const SizedBox(height: 8),
+//                       Text(
+//                         'فقط نام دامنه را وارد کنید (مثل: tmlinks.ir)',
+//                         style: TextStyle(
+//                           fontSize: 13,
+//                           color: Colors.grey.shade600,
+//                         ),
+//                       ),
+//                       const SizedBox(height: 16),
+//
+//                       // فیلد ورودی
+//                       TextField(
+//                         controller: controller,
+//                         autofocus: true,
+//                         decoration: const InputDecoration(
+//                           labelText: 'آدرس دامنه',
+//                           prefixIcon: Icon(Typicons.link, color: Colors.indigo),
+//                           border: OutlineInputBorder(
+//                             borderRadius: BorderRadius.all(Radius.circular(12)),
+//                           ),
+//                           hintText: 'مثال: tmlinks.ir',
+//                           filled: true,
+//                           fillColor: Colors.grey,
+//                         ),
+//                         onChanged: (_) => setState(() {}),
+//                       ),
+//
+//                       const SizedBox(height: 16),
+//
+//                       // 🔥 پیش‌نمایش URLهای ساخته شده
+//                       if (controller.text.trim().isNotEmpty) ...[
+//                         Container(
+//                           padding: const EdgeInsets.all(12),
+//                           decoration: BoxDecoration(
+//                             color: Colors.green.shade50,
+//                             borderRadius: BorderRadius.circular(12),
+//                             border: Border.all(color: Colors.green.shade200),
+//                           ),
+//                           child: Column(
+//                             crossAxisAlignment: CrossAxisAlignment.start,
+//                             children: [
+//                               const Text(
+//                                 '🔮 پیش‌نمایش آدرس‌های ساخته شده:',
+//                                 style: TextStyle(
+//                                   fontWeight: FontWeight.bold,
+//                                   fontSize: 14,
+//                                 ),
+//                               ),
+//                               const SizedBox(height: 8),
+//                               Container(
+//                                 padding: const EdgeInsets.all(8),
+//                                 decoration: BoxDecoration(
+//                                   color: Colors.white,
+//                                   borderRadius: BorderRadius.circular(8),
+//                                 ),
+//                                 child: Column(
+//                                   crossAxisAlignment: CrossAxisAlignment.start,
+//                                   children: [
+//                                     Text(
+//                                       '📌 profileUrl:',
+//                                       style: TextStyle(
+//                                         fontSize: 12,
+//                                         color: Colors.grey.shade600,
+//                                       ),
+//                                     ),
+//                                     Text(
+//                                       previewProfileUrl,
+//                                       style: TextStyle(
+//                                         fontSize: 14,
+//                                         color: Colors.indigo.shade700,
+//                                         fontWeight: FontWeight.bold,
+//                                       ),
+//                                     ),
+//                                     const SizedBox(height: 4),
+//                                     Text(
+//                                       '📌 canonicalUrl:',
+//                                       style: TextStyle(
+//                                         fontSize: 12,
+//                                         color: Colors.grey.shade600,
+//                                       ),
+//                                     ),
+//                                     Text(
+//                                       previewCanonicalUrl,
+//                                       style: TextStyle(
+//                                         fontSize: 14,
+//                                         color: Colors.indigo.shade700,
+//                                         fontWeight: FontWeight.bold,
+//                                       ),
+//                                     ),
+//                                   ],
+//                                 ),
+//                               ),
+//                               const SizedBox(height: 8),
+//                               Container(
+//                                 padding: const EdgeInsets.all(8),
+//                                 decoration: BoxDecoration(
+//                                   color: Colors.blue.shade50,
+//                                   borderRadius: BorderRadius.circular(8),
+//                                 ),
+//                                 child: Row(
+//                                   children: [
+//                                     Icon(
+//                                       Typicons.info,
+//                                       size: 16,
+//                                       color: Colors.blue,
+//                                     ),
+//                                     const SizedBox(width: 8),
+//                                     Expanded(
+//                                       child: Text(
+//                                         '💡 با ذخیره، هر دو آدرس به صورت خودکار ساخته می‌شوند.',
+//                                         style: TextStyle(
+//                                           fontSize: 11,
+//                                           color: Colors.blue.shade700,
+//                                         ),
+//                                       ),
+//                                     ),
+//                                   ],
+//                                 ),
+//                               ),
+//                             ],
+//                           ),
+//                         ),
+//                       ],
+//
+//                       const SizedBox(height: 16),
+//
+//                       // دکمه‌ها
+//                       Row(
+//                         children: [
+//                           Expanded(
+//                             child: ElevatedButton(
+//                               onPressed: () async {
+//                                 final value = controller.text.trim();
+//                                 if (value.isEmpty) {
+//                                   _showSnackbar('خطا', 'لطفاً آدرس را وارد کنید', isError: true);
+//                                   return;
+//                                 }
+//
+//                                 Navigator.pop(context);
+//
+//                                 // 🔥 ذخیره profileUrl
+//                                 await _saveField(_fieldProfileUrl, value);
+//
+//                                 // 🔥 ساخت و ذخیره canonicalUrl
+//                                 final canonical = _buildCanonicalUrl(value);
+//                                 await _saveField(_fieldCanonicalUrl, canonical);
+//                               },
+//                               style: ElevatedButton.styleFrom(
+//                                 backgroundColor: Colors.indigo.shade700,
+//                                 foregroundColor: Colors.white,
+//                                 shape: RoundedRectangleBorder(
+//                                   borderRadius: BorderRadius.circular(12),
+//                                 ),
+//                                 elevation: 2,
+//                                 padding: const EdgeInsets.symmetric(vertical: 14),
+//                               ),
+//                               child: const Text(
+//                                 '💾 ذخیره',
+//                                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+//                               ),
+//                             ),
+//                           ),
+//                           const SizedBox(width: 12),
+//                           Expanded(
+//                             child: OutlinedButton(
+//                               onPressed: () => Navigator.pop(context),
+//                               style: OutlinedButton.styleFrom(
+//                                 shape: RoundedRectangleBorder(
+//                                   borderRadius: BorderRadius.circular(12),
+//                                 ),
+//                                 padding: const EdgeInsets.symmetric(vertical: 14),
+//                               ),
+//                               child: const Text('لغو', style: TextStyle(fontSize: 16)),
+//                             ),
+//                           ),
+//                         ],
+//                       ),
+//                       const SizedBox(height: 12),
+//                     ],
+//                   ),
+//                 ),
+//               ),
+//             );
+//           },
+//         );
+//       },
+//     );
+//   }
+//   Map<String, String> _getFieldHelp() {
+//     return {
+//       // ============================================================
+//       // 📋 فیلدهای اصلی (Essential)
+//       // ============================================================
+//
+//       _fieldDisplayName:
+//       '✅ نامی که در صفحه نمایش داده می‌شود.\n'
+//           '📌 این نام در بالای صفحه و در معرفی شما نمایش داده می‌شود.\n'
+//           '📝 مثال: "وحید کرمی" یا "شرکت طراحی نوین"\n'
+//           '⭐ این فیلد الزامی است و حتماً باید پر شود.',
+//
+//       _fieldBrandName:
+//       '✅ نام برند یا نام تجاری شما.\n'
+//           '📌 این نام به عنوان برند شما در صفحه نمایش داده می‌شود.\n'
+//           '📝 مثال: "vahid.ink" یا "ali.design"\n'
+//           '⭐ این فیلد الزامی است و حتماً باید پر شود.',
+//
+//       _fieldJobTitle:
+//       '✅ عنوان شغلی یا تخصص اصلی شما.\n'
+//           '📌 این عنوان به موتورهای جستجو می‌گوید شما چه کاری انجام می‌دهید.\n'
+//           '📝 مثال: "تتو آرتیست" یا "گرافیست" یا "توسعه‌دهنده فلاتر"\n'
+//           '💡 این فیلد اختیاری است اما برای سئو بسیار مفید است.',
+//
+//       _fieldDescription:
+//       '✅ توضیحات کامل درباره شما، کسب‌وکار یا برندتان.\n'
+//           '📌 این متن در صفحه و همچنین در نتایج جستجو نمایش داده می‌شود.\n'
+//           '📝 شامل: سابقه کاری، تخصص‌ها، خدمات و هر آنچه کاربران باید بدانند.\n'
+//           '💡 این فیلد اختیاری است اما برای معرفی کامل شما ضروری است.',
+//
+//       _fieldLocation:
+//       '✅ موقعیت مکانی شما (شهر، استان یا کشور).\n'
+//           '📌 به موتورهای جستجو کمک می‌کند شما را در جستجوهای محلی پیدا کنند.\n'
+//           '📝 مثال: "تهران" یا "اصفهان" یا "Los Angeles"\n'
+//           '💡 این فیلد اختیاری است اما برای سئو محلی مفید است.',
+//
+//       _fieldProfileUrl:
+//       '✅ آدرس کامل وب‌سایت یا پروفایل شما.\n'
+//           '📌 این آدرس به عنوان آدرس اصلی صفحه شما در نظر گرفته می‌شود.\n'
+//           '📝 مثال: "https://vahidink.ir" یا "https://ali.design"\n'
+//           '⭐ این فیلد الزامی است و حتماً باید پر شود.',
+//
+//       // ============================================================
+//       // 📋 فیلدهای سئو (SEO)
+//       // ============================================================
+//
+//       _fieldSeoTitle:
+//       '✅ عنوان صفحه برای موتورهای جستجو.\n'
+//           '📌 این عنوان در نتایج جستجوی گوگل به عنوان لینک اصلی نمایش داده می‌شود.\n'
+//           '📝 مثال: "وحید کرمی | Vahid Tattoo | تتو آرتیست تهران"\n'
+//           '⚠️ حداکثر ۶۰ کاراکتر - اگر بیشتر باشد، گوگل آن را کوتاه می‌کند.\n'
+//           '💡 اگر خالی بماند، از ترکیب نام و برند شما ساخته می‌شود.',
+//
+//       _fieldSeoDescription:
+//       '✅ توضیحات متا برای موتورهای جستجو.\n'
+//           '📌 این توضیحات در نتایج جستجوی گوگل زیر عنوان نمایش داده می‌شود.\n'
+//           '📝 مثال: "وحید کرمی با برند vahid.ink، تتو آرتیست تهران..."\n'
+//           '⚠️ حداکثر ۱۵۰-۱۶۰ کاراکتر - مهم‌ترین بخش برای جذب کاربر.\n'
+//           '💡 اگر خالی بماند، از توضیحات اصلی شما ساخته می‌شود.\n'
+//           '🎯 این متن باید جذاب باشد تا کاربر روی لینک شما کلیک کند.',
+//
+//       _fieldCanonicalUrl:
+//       '✅ آدرس اصلی و یکتا برای جلوگیری از محتوای تکراری.\n'
+//           '📌 به گوگل می‌گوید کدام نسخه از صفحه شما اصلی‌ترین است.\n'
+//           '📝 مثال: "https://vahidink.ir/" (حتماً با / در انتها)\n'
+//           '💡 اگر خالی بماند، از آدرس پروفایل شما استفاده می‌شود.\n'
+//           '🔍 این فیلد از افت رتبه به دلیل محتوای تکراری جلوگیری می‌کند.',
+//
+//       // ============================================================
+//       // 📋 فیلدهای تکمیلی (Recommended)
+//       // ============================================================
+//
+//       _fieldAlternateNames:
+//       '✅ نام‌های جایگزین و نام‌های مستعار شما.\n'
+//           '📌 نام‌هایی که دیگران با آنها شما را می‌شناسند.\n'
+//           '📝 مثال: "Vahid Karami", "vahidink", "وحید اینک"\n'
+//           '⚠️ حداکثر ۵ نام - با دکمه + اضافه کنید.\n'
+//           '💡 این نام‌ها در Schema.org ثبت می‌شوند و به شناسایی بهتر شما کمک می‌کنند.',
+//
+//       _fieldSearchTerms:
+//       '✅ عباراتی که می‌خواهید در گوگل با آنها پیدا شوید.\n'
+//           '📌 عباراتی که کاربران برای پیدا کردن شما تایپ می‌کنند.\n'
+//           '📝 مثال: "وحید کرمی تتو", "Vahid Tattoo", "تتو آرتیست تهران"\n'
+//           '⚠️ حداکثر ۵ عبارت - واقعی و طبیعی باشد، نه اسپم.\n'
+//           '💡 این عبارات در عنوان و توضیحات شما به صورت طبیعی استفاده می‌شوند.\n'
+//           '🎯 هدف این است که گوگل بفهمد شما با چه عباراتی شناخته می‌شوید.',
+//
+//       _fieldKnowsAbout:
+//       '✅ تخصص‌ها و مهارت‌های اصلی شما.\n'
+//           '📌 موضوعاتی که در آنها تخصص دارید.\n'
+//           '📝 مثال: "Full Color Tattoo", "Gray Wash Tattoo", "Dark Lettering"\n'
+//           '⚠️ حداکثر ۵-۷ مورد - فقط تخصص‌های اصلی را وارد کنید.\n'
+//           '💡 این موارد در Schema.org به عنوان knowsAbout ثبت می‌شوند.\n'
+//           '🔍 به گوگل کمک می‌کند بفهمد در چه زمینه‌هایی فعالیت دارید.',
+//
+//       // ============================================================
+//       // 🎨 فیلدهای تصاویر (Images)
+//       // ============================================================
+//
+//       _fieldLauncherIcon:
+//       '✅ آیکون برنامه - تصویری که به عنوان آیکون برنامه نمایش داده می‌شود.\n'
+//           '📌 این تصویر در صفحه اصلی موبایل و دسکتاپ به عنوان آیکون برنامه دیده می‌شود.\n'
+//           '📐 تصویر باید با پس‌زمینه سفید و لوگو در مرکز باشد.\n'
+//           '📏 ابعاد پیشنهادی: ۵۱۲x۵۱۲ پیکسل\n'
+//           '💡 برای انتخاب تصویر، روی دکمه + کلیک کنید.\n'
+//           '⭐ این فیلد الزامی است - برای PWA و favicon استفاده می‌شود.',
+//
+//       _fieldSplashLogoLight:
+//       '✅ لوگوی اسپلش برای تم روشن.\n'
+//           '📌 تصویری که هنگام لود برنامه در حالت روشن نمایش داده می‌شود.\n'
+//           '📐 تصویر باید بدون پس‌زمینه باشد (فقط خود لوگو).\n'
+//           '💡 اگر لوگوی شما رنگی است، از همین تصویر برای تم تاریک هم استفاده می‌شود.\n'
+//           '⭐ این فیلد الزامی است - برای اسپلش اسکرین استفاده می‌شود.',
+//
+//       _fieldSplashLogoDark:
+//       '✅ لوگوی اسپلش برای تم تاریک.\n'
+//           '📌 تصویری که هنگام لود برنامه در حالت تاریک نمایش داده می‌شود.\n'
+//           '📐 تصویر باید بدون پس‌زمینه باشد (فقط خود لوگو).\n'
+//           '📝 اگر لوگوی شما مشکی است، لوگوی سفید برای تم تاریک قرار دهید.\n'
+//           '💡 اگر خالی بماند، از لوگوی تم روشن استفاده می‌شود.\n'
+//           '🔵 این فیلد اختیاری است - فقط در صورت نیاز پر کنید.',
+//
+//       // ============================================================
+//       // 📱 فیلدهای PWA
+//       // ============================================================
+//
+//       _fieldPwaEnabled:
+//       '✅ فعال یا غیرفعال کردن قابلیت PWA.\n'
+//           '📌 PWA به کاربران اجازه می‌دهد برنامه را روی موبایل نصب کنند.\n'
+//           '📱 وقتی فعال باشد، کاربر می‌تواند برنامه را به صفحه اصلی اضافه کند.\n'
+//           '💡 پیش‌فرض: فعال (روشن)\n'
+//           '🔵 این فیلد اختیاری است - می‌توانید آن را غیرفعال کنید.',
+//     };
+//   }
+//
+//
+//
+// // ============================================================
+// // 📝 ویجت فیلد متنی با راهنما
+// // ============================================================
+// // ============================================================
+// // 📝 ویجت فیلد متنی با راهنمای کامل
+// // ============================================================
+//
+//   Widget _buildTextFieldTile({
+//     required String fieldKey,
+//     required String label,
+//     required String value,
+//     required IconData icon,
+//     TextInputType keyboardType = TextInputType.text,
+//     int maxLines = 1,
+//     int? maxLength,
+//   }) {
+//     final helpText = _getFieldHelp()[fieldKey] ?? '';
+//
+//     return Column(
+//       children: [
+//         ListTile(
+//           leading: Icon(icon, color: Colors.indigo.shade700),
+//           title: Text(
+//             label,
+//             style: const TextStyle(fontWeight: FontWeight.bold),
+//           ),
+//           subtitle: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               // مقدار فعلی
+//               Text(
+//                 value.isNotEmpty ? value : 'خالی',
+//                 style: TextStyle(
+//                   color: value.isNotEmpty ? Colors.black87 : Colors.grey.shade500,
+//                 ),
+//               ),
+//               const SizedBox(height: 6),
+//               // ✅ راهنمای کامل
+//               Container(
+//                 padding: const EdgeInsets.all(8),
+//                 decoration: BoxDecoration(
+//                   color: Colors.indigo.shade50,
+//                   borderRadius: BorderRadius.circular(8),
+//                   border: Border.all(color: Colors.indigo.shade200, width: 0.5),
+//                 ),
+//                 child: Text(
+//                   helpText,
+//                   style: TextStyle(
+//                     fontSize: 11,
+//                     color: Colors.grey.shade700,
+//                     height: 1.5,
+//                   ),
+//                 ),
+//               ),
+//             ],
+//           ),
+//           trailing: IconButton(
+//             icon: Icon(
+//               value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+//               color: Colors.indigo,
+//             ),
+//             onPressed: () => _showEditModal(
+//               fieldKey: fieldKey,
+//               label: label,
+//               currentValue: value,
+//               icon: icon,
+//               keyboardType: keyboardType,
+//               maxLines: maxLines,
+//               maxLength: maxLength,
+//             ),
+//           ),
+//         ),
+//         const Divider(height: 1),
+//       ],
+//     );
+//   }
+//
+//
+// // ============================================================
+// // 📝 ویجت Chips Input با راهنما
+// // ============================================================
+//
+//   Widget _buildChipsField({
+//     required String fieldKey,
+//     required String label,
+//     required List<String> items,
+//     required IconData icon,
+//     String hint = 'مقدار را وارد کنید و Enter بزنید',
+//   }) {
+//     final helpText = _getFieldHelp()[fieldKey] ?? '';
+//
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         ListTile(
+//           leading: Icon(icon, color: Colors.indigo.shade700),
+//           title: Text(
+//             label,
+//             style: const TextStyle(fontWeight: FontWeight.bold),
+//           ),
+//           subtitle: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               items.isEmpty
+//                   ? Text(
+//                 'هیچ آیتمی اضافه نشده',
+//                 style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+//               )
+//                   : Wrap(
+//                 spacing: 6,
+//                 runSpacing: 6,
+//                 children: items.map((item) {
+//                   return Chip(
+//                     label: Text(
+//                       item,
+//                       style: const TextStyle(fontSize: 12),
+//                     ),
+//                     deleteIcon: const Icon(Icons.close, size: 16),
+//                     onDeleted: () {
+//                       setState(() {
+//                         items.remove(item);
+//                       });
+//                       _saveField(fieldKey, items);
+//                     },
+//                     backgroundColor: Colors.indigo.shade50,
+//                     side: BorderSide(color: Colors.indigo.shade200),
+//                   );
+//                 }).toList(),
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 helpText,
+//                 style: TextStyle(
+//                   fontSize: 11,
+//                   color: Colors.grey.shade500,
+//                   height: 1.3,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           trailing: IconButton(
+//             icon: const Icon(Typicons.plus_outline, color: Colors.indigo),
+//             onPressed: () => _showAddChipDialog(fieldKey, label, items),
+//             tooltip: 'افزودن آیتم',
+//           ),
+//         ),
+//         const Divider(height: 1),
+//       ],
+//     );
+//   }
+//
+// // ============================================================
+// // 🖼️ ویجت نمایش تصویر با راهنما
+// // ============================================================
+//
+//   Widget _buildImageField({
+//     required String fieldKey,
+//     required String label,
+//     required String value,
+//     required IconData icon,
+//     bool isDarkLogo = false,
+//   }) {
+//     final helpText = _getFieldHelp()[fieldKey] ?? '';
+//
+//     return Column(
+//       children: [
+//         ListTile(
+//           leading: Icon(icon, color: Colors.indigo.shade700),
+//           title: Text(
+//             label,
+//             style: const TextStyle(fontWeight: FontWeight.bold),
+//           ),
+//           subtitle: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               value.isEmpty
+//                   ? Text(
+//                 'تصویری انتخاب نشده',
+//                 style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+//               )
+//                   : Row(
+//                 children: [
+//                   ClipRRect(
+//                     borderRadius: BorderRadius.circular(8),
+//                     child: Image.network(
+//                       value,
+//                       width: 50,
+//                       height: 50,
+//                       fit: BoxFit.cover,
+//                       errorBuilder: (context, error, stackTrace) {
+//                         return Container(
+//                           width: 50,
+//                           height: 50,
+//                           color: Colors.grey.shade200,
+//                           child: Icon(Typicons.picture, color: Colors.grey.shade400),
+//                         );
+//                       },
+//                     ),
+//                   ),
+//                   const SizedBox(width: 8),
+//                   Expanded(
+//                     child: Text(
+//                       isDarkLogo ? 'لوگوی تم تاریک' : 'تصویر',
+//                       style: const TextStyle(fontSize: 12, color: Colors.grey),
+//                       overflow: TextOverflow.ellipsis,
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 helpText,
+//                 style: TextStyle(
+//                   fontSize: 11,
+//                   color: Colors.grey.shade500,
+//                   height: 1.3,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           trailing: IconButton(
+//             icon: Icon(
+//               value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+//               color: Colors.indigo,
+//             ),
+//             onPressed: () => _showImagePicker(fieldKey, value),
+//             tooltip: value.isNotEmpty ? 'ویرایش تصویر' : 'افزودن تصویر',
+//           ),
+//         ),
+//         const Divider(height: 1),
+//       ],
+//     );
+//   }
+//
+// // ============================================================
+// // ⚙️ ویجت Switch با راهنما
+// // ============================================================
+//
+//   Widget _buildSwitchTile({
+//     required String fieldKey,
+//     required String label,
+//     required bool value,
+//     required IconData icon,
+//   }) {
+//     final helpText = _getFieldHelp()[fieldKey] ?? '';
+//
+//     return Column(
+//       children: [
+//         ListTile(
+//           leading: Icon(icon, color: Colors.indigo.shade700),
+//           title: Text(
+//             label,
+//             style: const TextStyle(fontWeight: FontWeight.bold),
+//           ),
+//           subtitle: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 value ? 'فعال ✅' : 'غیرفعال ❌',
+//                 style: TextStyle(
+//                   color: value ? Colors.green : Colors.red,
+//                 ),
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 helpText,
+//                 style: TextStyle(
+//                   fontSize: 11,
+//                   color: Colors.grey.shade500,
+//                   height: 1.3,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           trailing: Switch(
+//             value: value,
+//             onChanged: (newValue) {
+//               _saveField(fieldKey, newValue);
+//             },
+//             activeColor: Colors.indigo,
+//           ),
+//         ),
+//         const Divider(height: 1),
+//       ],
+//     );
+//   }
+// // ============================================================
+// // ۱. مقداردهی اولیه و بارگذاری داده
+// // ============================================================
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _loadData();
+//   }
+//
+//   Future<void> _loadData() async {
+//     setState(() {
+//       _isLoading = true;
+//     });
+//
+//     try {
+//       final profileId = SharedPrefManager.userId;
+//       _profileId = profileId;
+//
+//       final response = await AppwriteService.databases.listDocuments(
+//         databaseId: AppwriteService.databaseId,
+//         collectionId: 'seo_profiles',
+//         queries: [
+//           Query.equal('profile_id', profileId),
+//           Query.limit(1),
+//         ],
+//       );
+//
+//       if (response.documents.isNotEmpty) {
+//         final doc = response.documents.first;
+//         _documentId = doc.$id;
+//
+//         _displayName = doc.data[_fieldDisplayName]?.toString() ?? '';
+//         _brandName = doc.data[_fieldBrandName]?.toString() ?? '';
+//         _jobTitle = doc.data[_fieldJobTitle]?.toString() ?? '';
+//         _description = doc.data[_fieldDescription]?.toString() ?? '';
+//         _location = doc.data[_fieldLocation]?.toString() ?? '';
+//         _profileUrl = doc.data[_fieldProfileUrl]?.toString() ?? '';
+//
+//         _seoTitle = doc.data[_fieldSeoTitle]?.toString() ?? '';
+//         _seoDescription = doc.data[_fieldSeoDescription]?.toString() ?? '';
+//         _canonicalUrl = doc.data[_fieldCanonicalUrl]?.toString() ?? '';
+//
+//         // 🔥 پارس کردن JSON Arrays
+//         _alternateNames = _parseJsonArray(doc.data[_fieldAlternateNames]);
+//         _searchTerms = _parseJsonArray(doc.data[_fieldSearchTerms]);
+//         _knowsAbout = _parseJsonArray(doc.data[_fieldKnowsAbout]);
+//
+//         _launcherIcon = doc.data[_fieldLauncherIcon]?.toString() ?? '';
+//         _splashLogoLight = doc.data[_fieldSplashLogoLight]?.toString() ?? '';
+//         _splashLogoDark = doc.data[_fieldSplashLogoDark]?.toString() ?? '';
+//
+//         _pwaEnabled = doc.data[_fieldPwaEnabled] ?? true;
+//       }
+//     } catch (e) {
+//       print('❌ Error loading SEO profile: $e');
+//       _showSnackbar('خطا', 'خطا در بارگذاری اطلاعات: $e', isError: true);
+//     }
+//
+//     setState(() {
+//       _isLoading = false;
+//     });
+//   }
+//
+// // ============================================================
+// // ۲. پارس کننده JSON Array
+// // ============================================================
+//
+//   List<String> _parseJsonArray(dynamic value) {
+//     if (value == null) return [];
+//     if (value is List) {
+//       return value.map((e) => e.toString()).toList();
+//     }
+//     if (value is String) {
+//       try {
+//         final decoded = jsonDecode(value);
+//         if (decoded is List) {
+//           return decoded.map((e) => e.toString()).toList();
+//         }
+//       } catch (_) {
+//         // اگر خطا بود، خالی برگردون
+//       }
+//     }
+//     return [];
+//   }
+//
+//
+// // ============================================================
+// // 🔥 تبدیل List به JSON String - نسخه Generic
+// // ============================================================
+//   String _listToJson<T>(List<T> list) {
+//     final stringList = list.map((e) => e.toString()).toList();
+//     return jsonEncode(stringList);
+//   }
+//
+// // ============================================================
+// // ۴. ذخیره فیلد (نسخه نهایی با رفع خطا)
+// // ============================================================
+//
+//   Future<void> _saveField(String fieldKey, dynamic value) async {
+//     setState(() {
+//       _isSaving = true;
+//     });
+//
+//     try {
+//       // 🔥 اگر فیلد JSON هست، به String تبدیل کن
+//       dynamic finalValue = value;
+//       if (fieldKey == _fieldAlternateNames ||
+//           fieldKey == _fieldSearchTerms ||
+//           fieldKey == _fieldKnowsAbout) {
+//         if (value is List) {
+//           finalValue = _listToJson(value);
+//         }
+//       }
+//
+//       final data = <String, dynamic>{fieldKey: finalValue};
+//
+//       if (_documentId.isNotEmpty) {
+//         await AppwriteService.databases.updateDocument(
+//           databaseId: AppwriteService.databaseId,
+//           collectionId: 'seo_profiles',
+//           documentId: _documentId,
+//           data: data,
+//         );
+//       } else {
+//         data['profile_id'] = _profileId;
+//         final response = await AppwriteService.databases.createDocument(
+//           databaseId: AppwriteService.databaseId,
+//           collectionId: 'seo_profiles',
+//           documentId: ID.unique(),
+//           data: data,
+//         );
+//         _documentId = response.$id;
+//       }
+//
+//       // ✅ به‌روزرسانی متغیر محلی با Type Casting صحیح
+//       switch (fieldKey) {
+//         case _fieldDisplayName:
+//           _displayName = value.toString();
+//           break;
+//         case _fieldBrandName:
+//           _brandName = value.toString();
+//           break;
+//         case _fieldJobTitle:
+//           _jobTitle = value.toString();
+//           break;
+//         case _fieldDescription:
+//           _description = value.toString();
+//           break;
+//         case _fieldLocation:
+//           _location = value.toString();
+//           break;
+//         case _fieldProfileUrl:
+//           _profileUrl = value.toString();
+//           break;
+//         case _fieldSeoTitle:
+//           _seoTitle = value.toString();
+//           break;
+//         case _fieldSeoDescription:
+//           _seoDescription = value.toString();
+//           break;
+//         case _fieldCanonicalUrl:
+//           _canonicalUrl = value.toString();
+//           break;
+//
+//       // 🔥 فیلدهای JSON - با Cast صریح به List<String>
+//         case _fieldAlternateNames:
+//           _alternateNames = (value is List) ? value.cast<String>() : [];
+//           break;
+//
+//         case _fieldSearchTerms:
+//           _searchTerms = (value is List) ? value.cast<String>() : [];
+//           break;
+//
+//         case _fieldKnowsAbout:
+//           _knowsAbout = (value is List) ? value.cast<String>() : [];
+//           break;
+//
+//         case _fieldLauncherIcon:
+//           _launcherIcon = value.toString();
+//           break;
+//         case _fieldSplashLogoLight:
+//           _splashLogoLight = value.toString();
+//           break;
+//         case _fieldSplashLogoDark:
+//           _splashLogoDark = value.toString();
+//           break;
+//         case _fieldPwaEnabled:
+//           _pwaEnabled = value == 'true' || value == true;
+//           break;
+//       }
+//
+//       _showSnackbar('موفقیت', '✅ اطلاعات با موفقیت ذخیره شد');
+//     } catch (e) {
+//       print('❌ Error saving field $fieldKey: $e');
+//       _showSnackbar('خطا', 'خطا در ذخیره: $e', isError: true);
+//     }
+//
+//     setState(() {
+//       _isSaving = false;
+//     });
+//   }
+//
+// // ============================================================
+// // ۵. دیالوگ افزودن آیتم به Chips
+// // ============================================================
+//
+//   void _showAddChipDialog(String fieldKey, String label, List<String> items) {
+//     final TextEditingController controller = TextEditingController();
+//     showDialog(
+//       context: context,
+//       builder: (context) {
+//         return AlertDialog(
+//           title: Text('افزودن به $label'),
+//           content: TextField(
+//             controller: controller,
+//             decoration: InputDecoration(
+//               hintText: 'مقدار را وارد کنید...',
+//               border: const OutlineInputBorder(),
+//             ),
+//             onSubmitted: (value) {
+//               if (value.isNotEmpty) {
+//                 setState(() {
+//                   items.add(value.trim());
+//                 });
+//                 _saveField(fieldKey, items);
+//                 Navigator.pop(context);
+//               }
+//             },
+//           ),
+//           actions: [
+//             TextButton(
+//               onPressed: () => Navigator.pop(context),
+//               child: const Text('لغو'),
+//             ),
+//             ElevatedButton(
+//               onPressed: () {
+//                 final value = controller.text.trim();
+//                 if (value.isNotEmpty) {
+//                   setState(() {
+//                     items.add(value);
+//                   });
+//                   _saveField(fieldKey, items);
+//                   Navigator.pop(context);
+//                 }
+//               },
+//               style: ElevatedButton.styleFrom(
+//                 backgroundColor: Colors.indigo.shade700,
+//               ),
+//               child: const Text('افزودن'),
+//             ),
+//           ],
+//         );
+//       },
+//     );
+//   }
+//
+// // ============================================================
+// // ۶. انتخابگر تصویر با Arvan
+// // ============================================================
+//
+//   void _showImagePicker(String fieldKey, String currentValue) {
+//     showModalBottomSheet(
+//       context: context,
+//       isScrollControlled: true,
+//       backgroundColor: Colors.transparent,
+//       builder: (context) {
+//         return Container(
+//           padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+//           decoration: const BoxDecoration(
+//             color: Colors.white,
+//             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+//           ),
+//           child: SafeArea(
+//             top: false,
+//             child: Column(
+//               mainAxisSize: MainAxisSize.min,
+//               children: [
+//                 Text(
+//                   _getFieldLabel(fieldKey),
+//                   style: const TextStyle(
+//                     fontSize: 20,
+//                     fontWeight: FontWeight.bold,
+//                   ),
+//                 ),
+//                 const SizedBox(height: 16),
+//                 ImagePickerWithUpload(
+//                   initialImageUrl: currentValue.isNotEmpty ? currentValue : null,
+//                   onImageUploaded: (url) async {
+//                     Navigator.pop(context);
+//                     await _saveField(fieldKey, url);
+//                   },
+//                   onImageDeleted: () async {
+//                     Navigator.pop(context);
+//                     await _saveField(fieldKey, '');
+//                   },
+//                   width: 200,
+//                   height: 200,
+//                   fit: BoxFit.contain,
+//                   placeHolderIcon: Typicons.picture,
+//                   uploadFolder: 'seo_profiles',
+//                 ),
+//                 const SizedBox(height: 16),
+//                 Text(
+//                   'برای انتخاب یا آپلود تصویر کلیک کنید',
+//                   style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+//                 ),
+//                 if (currentValue.isNotEmpty)
+//                   TextButton(
+//                     onPressed: () async {
+//                       Navigator.pop(context);
+//                       await _saveField(fieldKey, '');
+//                     },
+//                     child: const Text(
+//                       '🗑️ حذف تصویر',
+//                       style: TextStyle(color: Colors.red),
+//                     ),
+//                   ),
+//                 const SizedBox(height: 16),
+//               ],
+//             ),
+//           ),
+//         );
+//       },
+//     );
+//   }
+//
+// // ============================================================
+// // ۷. مودال ویرایش متن
+// // ============================================================
+//
+//   void _showEditModal({
+//     required String fieldKey,
+//     required String label,
+//     required String currentValue,
+//     required IconData icon,
+//     TextInputType keyboardType = TextInputType.text,
+//     int maxLines = 1,
+//     int? maxLength,
+//     String? hintText,
+//     bool isSwitch = false,
+//     bool switchValue = false,
+//   }) {
+//     showModalBottomSheet(
+//       context: context,
+//       isScrollControlled: true,
+//       backgroundColor: Colors.transparent,
+//       builder: (context) {
+//         return _EditFieldBottomSheetSeo(
+//           fieldKey: fieldKey,
+//           label: label,
+//           currentValue: currentValue,
+//           icon: icon,
+//           keyboardType: keyboardType,
+//           maxLines: maxLines,
+//           maxLength: maxLength,
+//           hintText: hintText,
+//           isSwitch: isSwitch,
+//           switchValue: switchValue,
+//           onSave: _saveField,
+//         );
+//       },
+//     );
+//   }
+//
+// // ============================================================
+// // ۸. دریافت نام فیلد
+// // ============================================================
+//
+//   String _getFieldLabel(String key) {
+//     final labels = {
+//       _fieldDisplayName: 'نام نمایشی',
+//       _fieldBrandName: 'نام برند',
+//       _fieldJobTitle: 'عنوان شغلی',
+//       _fieldDescription: 'توضیحات',
+//       _fieldLocation: 'موقعیت مکانی',
+//       _fieldProfileUrl: 'آدرس پروفایل',
+//       _fieldSeoTitle: 'عنوان سئو',
+//       _fieldSeoDescription: 'توضیحات سئو',
+//       _fieldCanonicalUrl: 'آدرس Canonical',
+//       _fieldAlternateNames: 'نام‌های جایگزین',
+//       _fieldSearchTerms: 'عبارات جستجو',
+//       _fieldKnowsAbout: 'تخصص‌ها',
+//       _fieldLauncherIcon: 'آیکون لانچر',
+//       _fieldSplashLogoLight: 'لوگوی اسپلش (تم روشن)',
+//       _fieldSplashLogoDark: 'لوگوی اسپلش (تم تاریک)',
+//       _fieldPwaEnabled: 'فعال بودن PWA',
+//     };
+//     return labels[key] ?? key;
+//   }
+//
+// // ============================================================
+// // ۹. نمایش پیام
+// // ============================================================
+//
+//   void _showSnackbar(String title, String message, {bool isError = false}) {
+//     ScaffoldMessenger.of(context).showSnackBar(
+//       SnackBar(
+//         content: Text('$title: $message'),
+//         backgroundColor: isError ? Colors.red : Colors.green,
+//         behavior: SnackBarBehavior.floating,
+//         duration: const Duration(seconds: 3),
+//       ),
+//     );
+//   }
+//   bool _isLoading = false;
+//   bool _isSaving = false;
+//
+//   // ============================================================
+//   // 📋 داده‌های تیبل seo_profiles
+//   // ============================================================
+//   String _documentId = '';
+//
+//   // فیلدهای اصلی
+//   String _displayName = '';
+//   String _brandName = '';
+//   String _jobTitle = '';
+//   String _description = '';
+//   String _location = '';
+//   String _profileUrl = '';
+//
+//   // فیلدهای سئو
+//   String _seoTitle = '';
+//   String _seoDescription = '';
+//   String _canonicalUrl = '';
+//
+//   // 🔥 فیلدهای JSON (به صورت List)
+//   List<String> _alternateNames = [];
+//   List<String> _searchTerms = [];
+//   List<String> _knowsAbout = [];
+//
+//   // فیلدهای تصاویر
+//   String _launcherIcon = '';
+//   String _splashLogoLight = '';
+//   String _splashLogoDark = '';
+//
+//   // فیلد PWA
+//   bool _pwaEnabled = true;
+//
+//   // فیلد ارتباطی
+//   String _profileId = '';
+//
+//
+//
+//   // ============================================================
+//   // Build
+//   // ============================================================
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       appBar: AppBar(
+//         title: const Text('مدیریت سئو پروفایل'),
+//         backgroundColor: Colors.indigo.shade700,
+//         foregroundColor: Colors.white,
+//         actions: [
+//           IconButton(
+//             icon: const Icon(Typicons.arrows_cw),
+//             onPressed: _loadData,
+//             tooltip: 'به‌روزرسانی',
+//           ),
+//         ],
+//       ),
+//       body: _isLoading
+//           ? const Center(child: CircularProgressIndicator())
+//           : SingleChildScrollView(
+//         padding: const EdgeInsets.all(16),
+//         child: Column(
+//           crossAxisAlignment: CrossAxisAlignment.start,
+//           children: [
+//             // ===== توضیحات =====
+//             Container(
+//               padding: const EdgeInsets.all(12),
+//               decoration: BoxDecoration(
+//                 color: Colors.indigo.shade50,
+//                 borderRadius: BorderRadius.circular(12),
+//                 border: Border.all(color: Colors.indigo.shade200),
+//               ),
+//               child: const Row(
+//                 children: [
+//                   Icon(Typicons.info_outline, color: Colors.indigo),
+//                   SizedBox(width: 8),
+//                   Expanded(
+//                     child: Text(
+//                       'این اطلاعات برای سئو و شخصی‌سازی صفحه شما استفاده می‌شود.',
+//                       style: TextStyle(fontSize: 13),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== تصاویر =====
+//             const Text(
+//               '📸 تصاویر',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: [
+//                   _buildImageField(
+//                     fieldKey: _fieldLauncherIcon,
+//                     label: 'آیکون لانچر',
+//                     value: _launcherIcon,
+//                     icon: Typicons.export_icon,
+//                   ),
+//                   _buildImageField(
+//                     fieldKey: _fieldSplashLogoLight,
+//                     label: 'لوگوی اسپلش (تم روشن)',
+//                     value: _splashLogoLight,
+//                     icon: Typicons.sun,
+//                   ),
+//                   _buildImageField(
+//                     fieldKey: _fieldSplashLogoDark,
+//                     label: 'لوگوی اسپلش (تم تاریک)',
+//                     value: _splashLogoDark,
+//                     icon: Typicons.feather,
+//                     isDarkLogo: true,
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== اطلاعات اصلی =====
+//             const Text(
+//               '📋 اطلاعات اصلی',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: [
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldDisplayName,
+//                     label: 'نام نمایشی',
+//                     value: _displayName,
+//                     icon: Typicons.user,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldBrandName,
+//                     label: 'نام برند',
+//                     value: _brandName,
+//                     icon: Typicons.briefcase,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldJobTitle,
+//                     label: 'عنوان شغلی',
+//                     value: _jobTitle,
+//                     icon: Typicons.briefcase,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldDescription,
+//                     label: 'توضیحات',
+//                     value: _description,
+//                     icon: Typicons.pencil,
+//                     maxLines: 3,
+//                     maxLength: 5000,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldLocation,
+//                     label: 'موقعیت مکانی',
+//                     value: _location,
+//                     icon: Typicons.location,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldProfileUrl,
+//                     label: 'آدرس پروفایل',
+//                     value: _profileUrl,
+//                     icon: Typicons.link,
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== اطلاعات سئو =====
+//             const Text(
+//               '🔍 اطلاعات سئو',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: [
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldSeoTitle,
+//                     label: 'عنوان سئو',
+//                     value: _seoTitle,
+//                     icon: Typicons.ticket,
+//                     maxLength: 200,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldSeoDescription,
+//                     label: 'توضیحات سئو',
+//                     value: _seoDescription,
+//                     icon: Typicons.doc_text,
+//                     maxLines: 2,
+//                     maxLength: 500,
+//                   ),
+//                   _buildTextFieldTile(
+//                     fieldKey: _fieldCanonicalUrl,
+//                     label: 'آدرس Canonical',
+//                     value: _canonicalUrl,
+//                     icon: Typicons.link,
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== اطلاعات تکمیلی (JSON Arrays) =====
+//             const Text(
+//               '📌 اطلاعات تکمیلی',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: [
+//                   _buildChipsField(
+//                     fieldKey: _fieldAlternateNames,
+//                     label: 'نام‌های جایگزین',
+//                     items: _alternateNames,
+//                     icon: Typicons.user_add,
+//                   ),
+//                   _buildChipsField(
+//                     fieldKey: _fieldSearchTerms,
+//                     label: 'عبارات جستجو',
+//                     items: _searchTerms,
+//                     icon: Typicons.search,
+//                   ),
+//                   _buildChipsField(
+//                     fieldKey: _fieldKnowsAbout,
+//                     label: 'تخصص‌ها',
+//                     items: _knowsAbout,
+//                     icon: Typicons.flag,
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== تنظیمات =====
+//             const Text(
+//               '⚙️ تنظیمات',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: [
+//                   _buildSwitchTile(
+//                     fieldKey: _fieldPwaEnabled,
+//                     label: 'فعال بودن PWA',
+//                     value: _pwaEnabled,
+//                     icon: Typicons.mobile,
+//                   ),
+//                 ],
+//               ),
+//             ),
+//
+//             const SizedBox(height: 16),
+//             if (_documentId.isNotEmpty)
+//               Container(
+//                 padding: const EdgeInsets.all(8),
+//                 decoration: BoxDecoration(
+//                   color: Colors.grey.shade100,
+//                   borderRadius: BorderRadius.circular(8),
+//                 ),
+//                 child: Row(
+//                   mainAxisAlignment: MainAxisAlignment.center,
+//                   children: [
+//                     Icon(Typicons.check_outline, color: Colors.green, size: 16),
+//                     const SizedBox(width: 8),
+//                     Text(
+//                       'شناسه سند: $_documentId',
+//                       style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+//
+//
+// }
+//
+// // ============================================================
+// // 📝 باتم‌شیت ویرایش فیلد
+// // ============================================================
+// class _EditFieldBottomSheetSeo extends StatefulWidget {
+//   final String fieldKey;
+//   final String label;
+//   final String currentValue;
+//   final IconData icon;
+//   final TextInputType keyboardType;
+//   final int maxLines;
+//   final int? maxLength;
+//   final String? hintText;
+//   final bool isSwitch;
+//   final bool switchValue;
+//   final Future<void> Function(String key, dynamic value) onSave;
+//
+//   const _EditFieldBottomSheetSeo({
+//     required this.fieldKey,
+//     required this.label,
+//     required this.currentValue,
+//     required this.icon,
+//     this.keyboardType = TextInputType.text,
+//     this.maxLines = 1,
+//     this.maxLength,
+//     this.hintText,
+//     this.isSwitch = false,
+//     this.switchValue = false,
+//     required this.onSave,
+//   });
+//
+//   @override
+//   State<_EditFieldBottomSheetSeo> createState() => _EditFieldBottomSheetStateSeo();
+// }
+//
+// class _EditFieldBottomSheetStateSeo extends State<_EditFieldBottomSheetSeo> {
+//   late final TextEditingController _textController;
+//   late final FocusNode _focusNode;
+//   late bool _switchValue;
+//   bool _isSaving = false;
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _textController = TextEditingController(text: widget.currentValue);
+//     _focusNode = FocusNode();
+//     _switchValue = widget.switchValue;
+//
+//     if (!widget.isSwitch) {
+//       WidgetsBinding.instance.addPostFrameCallback((_) {
+//         if (mounted) _focusNode.requestFocus();
+//       });
+//     }
+//   }
+//
+//   @override
+//   void dispose() {
+//     _textController.dispose();
+//     _focusNode.dispose();
+//     super.dispose();
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+//       decoration: const BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+//       ),
+//       child: SafeArea(
+//         top: false,
+//         child: SingleChildScrollView(
+//           child: Column(
+//             mainAxisSize: MainAxisSize.min,
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 'ویرایش ${widget.label}',
+//                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+//               ),
+//               const SizedBox(height: 16),
+//
+//               if (widget.isSwitch)
+//                 _buildSwitchField()
+//               else
+//                 _buildTextField(),
+//
+//               const SizedBox(height: 16),
+//               _buildActionButtons(),
+//               const SizedBox(height: 12),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+//
+//   Widget _buildSwitchField() {
+//     return Container(
+//       padding: const EdgeInsets.all(16),
+//       decoration: BoxDecoration(
+//         color: Colors.grey.shade50,
+//         borderRadius: BorderRadius.circular(16),
+//         border: Border.all(color: Colors.grey.shade200),
+//       ),
+//       child: Row(
+//         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//         children: [
+//           Expanded(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Text(
+//                   widget.label,
+//                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+//                 ),
+//                 Text(
+//                   _switchValue ? '✅ فعال' : '❌ غیرفعال',
+//                   style: TextStyle(
+//                     fontSize: 14,
+//                     color: _switchValue ? Colors.green : Colors.red,
+//                     fontWeight: FontWeight.w500,
+//                   ),
+//                 ),
+//               ],
+//             ),
+//           ),
+//           Switch(
+//             value: _switchValue,
+//             onChanged: (value) => setState(() => _switchValue = value),
+//             activeColor: Colors.indigo,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+//
+//   Widget _buildTextField() {
+//     return TextField(
+//       controller: _textController,
+//       focusNode: _focusNode,
+//       autofocus: true,
+//       decoration: InputDecoration(
+//         labelText: widget.label,
+//         prefixIcon: Icon(widget.icon, color: Colors.indigo),
+//         border: const OutlineInputBorder(
+//           borderRadius: BorderRadius.all(Radius.circular(12)),
+//         ),
+//         hintText: widget.hintText ?? 'لطفاً ${widget.label} را وارد کنید',
+//         counterText: widget.maxLength != null ? null : '',
+//         filled: true,
+//         fillColor: Colors.grey.shade50,
+//       ),
+//       keyboardType: widget.keyboardType,
+//       maxLines: widget.maxLines,
+//       maxLength: widget.maxLength,
+//     );
+//   }
+//
+//   Widget _buildActionButtons() {
+//     return Row(
+//       children: [
+//         Expanded(
+//           child: ElevatedButton(
+//             onPressed: _isSaving ? null : () async {
+//               setState(() => _isSaving = true);
+//               Navigator.pop(context);
+//               if (widget.isSwitch) {
+//                 await widget.onSave(widget.fieldKey, _switchValue);
+//               } else {
+//                 final value = _textController.text.trim();
+//                 if (value.isEmpty && widget.fieldKey != 'description') {
+//                   _showSnackbar('خطا', 'لطفاً مقدار را وارد کنید', isError: true);
+//                   setState(() => _isSaving = false);
+//                   return;
+//                 }
+//                 await widget.onSave(widget.fieldKey, value);
+//               }
+//             },
+//             style: ElevatedButton.styleFrom(
+//               backgroundColor: Colors.indigo.shade700,
+//               foregroundColor: Colors.white,
+//               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+//               elevation: 2,
+//               padding: const EdgeInsets.symmetric(vertical: 14),
+//             ),
+//             child: const Text(
+//               '💾 ذخیره',
+//               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+//             ),
+//           ),
+//         ),
+//         const SizedBox(width: 12),
+//         Expanded(
+//           child: OutlinedButton(
+//             onPressed: () => Navigator.pop(context),
+//             style: OutlinedButton.styleFrom(
+//               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+//               padding: const EdgeInsets.symmetric(vertical: 14),
+//             ),
+//             child: const Text('لغو', style: TextStyle(fontSize: 16)),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+//
+//   void _showSnackbar(String title, String message, {bool isError = false}) {
+//     ScaffoldMessenger.of(context).showSnackBar(
+//       SnackBar(
+//         content: Text('$title: $message'),
+//         backgroundColor: isError ? Colors.red : Colors.green,
+//         behavior: SnackBarBehavior.floating,
+//         duration: const Duration(seconds: 3),
+//       ),
+//     );
+//   }
+// }
+
+// class SeoProfileScreen extends StatefulWidget {
+//   const SeoProfileScreen({super.key});
+//
+//   @override
+//   State<SeoProfileScreen> createState() => _SeoProfileScreenState();
+// }
+//
+// class _SeoProfileScreenState extends State<SeoProfileScreen> {
+//   bool _isLoading = false;
+//   bool _isSaving = false;
+//
+//   // ============================================================
+//   // 📋 داده‌های تیبل seo_profiles
+//   // ============================================================
+//   String _documentId = '';
+//
+//   // فیلدهای اصلی
+//   String _displayName = '';
+//   String _brandName = '';
+//   String _jobTitle = '';
+//   String _description = '';
+//   String _location = '';
+//   String _profileUrl = '';
+//
+//   // فیلدهای سئو
+//   String _seoTitle = '';
+//   String _seoDescription = '';
+//   String _canonicalUrl = '';
+//
+//   // فیلدهای تکمیلی
+//   String _alternateNames = '';
+//   String _searchTerms = '';
+//   String _knowsAbout = '';
+//
+//   // فیلدهای تصاویر
+//   String _launcherIcon = '';
+//   String _splashLogoLight = '';
+//   String _splashLogoDark = '';
+//
+//   // فیلد PWA
+//   bool _pwaEnabled = true;
+//
+//   // فیلد ارتباطی
+//   String _profileId = '';
+//
+//   // ============================================================
+//   // کلیدهای فیلدها
+//   // ============================================================
+//   static const String _fieldDisplayName = 'displayName';
+//   static const String _fieldBrandName = 'brandName';
+//   static const String _fieldJobTitle = 'jobTitle';
+//   static const String _fieldDescription = 'description';
+//   static const String _fieldLocation = 'location';
+//   static const String _fieldProfileUrl = 'profileUrl';
+//   static const String _fieldSeoTitle = 'seoTitle';
+//   static const String _fieldSeoDescription = 'seoDescription';
+//   static const String _fieldCanonicalUrl = 'canonicalUrl';
+//   static const String _fieldAlternateNames = 'alternateNames';
+//   static const String _fieldSearchTerms = 'searchTerms';
+//   static const String _fieldKnowsAbout = 'knowsAbout';
+//   static const String _fieldLauncherIcon = 'launcherIcon';
+//   static const String _fieldSplashLogoLight = 'splashLogoLight';
+//   static const String _fieldSplashLogoDark = 'splashLogoDark';
+//   static const String _fieldPwaEnabled = 'pwaEnabled';
+//
+//   // ============================================================
+//   // مقداردهی اولیه
+//   // ============================================================
+//   @override
+//   void initState() {
+//     super.initState();
+//     _loadData();
+//   }
+//
+//   Future<void> _loadData() async {
+//     setState(() {
+//       _isLoading = true;
+//     });
+//
+//     try {
+//       final profileId = SharedPrefManager.userId;
+//       _profileId = profileId;
+//
+//       final response = await AppwriteService.databases.listDocuments(
+//         databaseId: AppwriteService.databaseId,
+//         collectionId: 'seo_profiles',
+//         queries: [
+//           Query.equal('profile_id', profileId),
+//           Query.limit(1),
+//         ],
+//       );
+//
+//       if (response.documents.isNotEmpty) {
+//         final doc = response.documents.first;
+//         _documentId = doc.$id;
+//
+//         _displayName = doc.data[_fieldDisplayName]?.toString() ?? '';
+//         _brandName = doc.data[_fieldBrandName]?.toString() ?? '';
+//         _jobTitle = doc.data[_fieldJobTitle]?.toString() ?? '';
+//         _description = doc.data[_fieldDescription]?.toString() ?? '';
+//         _location = doc.data[_fieldLocation]?.toString() ?? '';
+//         _profileUrl = doc.data[_fieldProfileUrl]?.toString() ?? '';
+//
+//         _seoTitle = doc.data[_fieldSeoTitle]?.toString() ?? '';
+//         _seoDescription = doc.data[_fieldSeoDescription]?.toString() ?? '';
+//         _canonicalUrl = doc.data[_fieldCanonicalUrl]?.toString() ?? '';
+//
+//         _alternateNames = doc.data[_fieldAlternateNames]?.toString() ?? '';
+//         _searchTerms = doc.data[_fieldSearchTerms]?.toString() ?? '';
+//         _knowsAbout = doc.data[_fieldKnowsAbout]?.toString() ?? '';
+//
+//         _launcherIcon = doc.data[_fieldLauncherIcon]?.toString() ?? '';
+//         _splashLogoLight = doc.data[_fieldSplashLogoLight]?.toString() ?? '';
+//         _splashLogoDark = doc.data[_fieldSplashLogoDark]?.toString() ?? '';
+//
+//         _pwaEnabled = doc.data[_fieldPwaEnabled] ?? true;
+//       }
+//     } catch (e) {
+//       print('❌ Error loading SEO profile: $e');
+//       _showSnackbar('خطا', 'خطا در بارگذاری اطلاعات: $e', isError: true);
+//     }
+//
+//     setState(() {
+//       _isLoading = false;
+//     });
+//   }
+//
+//   // ============================================================
+//   // ذخیره فیلد (ایجاد یا به‌روزرسانی)
+//   // ============================================================
+//   Future<void> _saveField(String fieldKey, dynamic value) async {
+//     setState(() {
+//       _isSaving = true;
+//     });
+//
+//     try {
+//       final data = <String, dynamic>{fieldKey: value};
+//
+//       if (_documentId.isNotEmpty) {
+//         // به‌روزرسانی
+//         await AppwriteService.databases.updateDocument(
+//           databaseId: AppwriteService.databaseId,
+//           collectionId: 'seo_profiles',
+//           documentId: _documentId,
+//           data: data,
+//         );
+//       } else {
+//         // ایجاد جدید
+//         data['profile_id'] = _profileId;
+//         final response = await AppwriteService.databases.createDocument(
+//           databaseId: AppwriteService.databaseId,
+//           collectionId: 'seo_profiles',
+//           documentId: ID.unique(),
+//           data: data,
+//         );
+//         _documentId = response.$id;
+//       }
+//
+//       // به‌روزرسانی متغیر محلی
+//       switch (fieldKey) {
+//         case _fieldDisplayName: _displayName = value.toString(); break;
+//         case _fieldBrandName: _brandName = value.toString(); break;
+//         case _fieldJobTitle: _jobTitle = value.toString(); break;
+//         case _fieldDescription: _description = value.toString(); break;
+//         case _fieldLocation: _location = value.toString(); break;
+//         case _fieldProfileUrl: _profileUrl = value.toString(); break;
+//         case _fieldSeoTitle: _seoTitle = value.toString(); break;
+//         case _fieldSeoDescription: _seoDescription = value.toString(); break;
+//         case _fieldCanonicalUrl: _canonicalUrl = value.toString(); break;
+//         case _fieldAlternateNames: _alternateNames = value.toString(); break;
+//         case _fieldSearchTerms: _searchTerms = value.toString(); break;
+//         case _fieldKnowsAbout: _knowsAbout = value.toString(); break;
+//         case _fieldLauncherIcon: _launcherIcon = value.toString(); break;
+//         case _fieldSplashLogoLight: _splashLogoLight = value.toString(); break;
+//         case _fieldSplashLogoDark: _splashLogoDark = value.toString(); break;
+//         case _fieldPwaEnabled: _pwaEnabled = value == 'true' || value == true; break;
+//       }
+//
+//       _showSnackbar('موفقیت', '✅ اطلاعات با موفقیت ذخیره شد');
+//     } catch (e) {
+//       print('❌ Error saving field $fieldKey: $e');
+//       _showSnackbar('خطا', 'خطا در ذخیره: $e', isError: true);
+//     }
+//
+//     setState(() {
+//       _isSaving = false;
+//     });
+//   }
+//
+//   // ============================================================
+//   // ویجت نمایش فیلد با قابلیت ویرایش
+//   // ============================================================
+//   Widget _buildEditableField({
+//     required String fieldKey,
+//     required String label,
+//     required String value,
+//     required IconData icon,
+//     TextInputType keyboardType = TextInputType.text,
+//     int maxLines = 1,
+//     int? maxLength,
+//     String? hint,
+//     bool isSwitch = false,
+//     bool switchValue = false,
+//     bool isImage = false,
+//     bool isDarkLogo = false,
+//   }) {
+//     return Column(
+//       children: [
+//         ListTile(
+//           leading: Icon(icon, color: Colors.blue.shade700),
+//           title: Text(
+//             label,
+//             style: const TextStyle(fontWeight: FontWeight.bold),
+//           ),
+//           subtitle: isImage
+//               ? _buildImagePreview(value, isDarkLogo)
+//               : Text(
+//             value.isNotEmpty ? value : 'خالی',
+//             style: TextStyle(
+//               color: value.isNotEmpty ? Colors.black87 : Colors.grey.shade500,
+//             ),
+//           ),
+//           trailing: isImage
+//               ? IconButton(
+//             icon: Icon(
+//               value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+//               color: Colors.blue,
+//             ),
+//             onPressed: () => _showImagePicker(fieldKey, value),
+//             tooltip: value.isNotEmpty ? 'ویرایش تصویر' : 'افزودن تصویر',
+//           )
+//               : IconButton(
+//             icon: Icon(
+//               value.isNotEmpty ? Typicons.pencil : Typicons.plus_outline,
+//               color: Colors.blue,
+//             ),
+//             onPressed: () => _showEditModal(
+//               fieldKey: fieldKey,
+//               label: label,
+//               currentValue: value,
+//               icon: icon,
+//               keyboardType: keyboardType,
+//               maxLines: maxLines,
+//               maxLength: maxLength,
+//               hintText: hint,
+//               isSwitch: isSwitch,
+//               switchValue: switchValue,
+//             ),
+//           ),
+//         ),
+//         const Divider(height: 1),
+//       ],
+//     );
+//   }
+//
+//   // ============================================================
+//   // پیش‌نمایش تصویر
+//   // ============================================================
+//   Widget _buildImagePreview(String imageUrl, bool isDarkLogo) {
+//     if (imageUrl.isEmpty) {
+//       return Row(
+//         children: [
+//           Icon(Typicons.picture, color: Colors.grey.shade400, size: 40),
+//           const SizedBox(width: 8),
+//           Text(
+//             'تصویری انتخاب نشده',
+//             style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+//           ),
+//         ],
+//       );
+//     }
+//
+//     return Row(
+//       children: [
+//         ClipRRect(
+//           borderRadius: BorderRadius.circular(8),
+//           child: Image.network(
+//             imageUrl,
+//             width: 50,
+//             height: 50,
+//             fit: BoxFit.cover,
+//             errorBuilder: (context, error, stackTrace) {
+//               return Container(
+//                 width: 50,
+//                 height: 50,
+//                 color: Colors.grey.shade200,
+//                 child: Icon(Typicons.picture, color: Colors.grey.shade400),
+//               );
+//             },
+//           ),
+//         ),
+//         const SizedBox(width: 8),
+//         Expanded(
+//           child: Text(
+//             isDarkLogo ? 'لوگوی تم تاریک' : 'تصویر',
+//             style: const TextStyle(fontSize: 12, color: Colors.grey),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+//
+//   // ============================================================
+//   // 📸 انتخابگر تصویر با Arvan (از کد خودت)
+//   // ============================================================
+//   void _showImagePicker(String fieldKey, String currentValue) {
+//     showModalBottomSheet(
+//       context: context,
+//       isScrollControlled: true,
+//       backgroundColor: Colors.transparent,
+//       builder: (context) {
+//         return Container(
+//           padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+//           decoration: const BoxDecoration(
+//             color: Colors.white,
+//             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+//           ),
+//           child: SafeArea(
+//             top: false,
+//             child: Column(
+//               mainAxisSize: MainAxisSize.min,
+//               children: [
+//                 Text(
+//                   _getFieldLabel(fieldKey),
+//                   style: const TextStyle(
+//                     fontSize: 20,
+//                     fontWeight: FontWeight.bold,
+//                   ),
+//                 ),
+//                 const SizedBox(height: 16),
+//                 ImagePickerWithUpload(
+//                   initialImageUrl: currentValue.isNotEmpty ? currentValue : null,
+//                   onImageUploaded: (url) async {
+//                     Navigator.pop(context);
+//                     await _saveField(fieldKey, url);
+//                   },
+//                   onImageDeleted: () async {
+//                     Navigator.pop(context);
+//                     await _saveField(fieldKey, '');
+//                   },
+//                   width: 200,
+//                   height: 200,
+//                   fit: BoxFit.contain,
+//                   placeHolderIcon: Typicons.picture,
+//                   uploadFolder: 'seo_profiles',
+//                 ),
+//                 const SizedBox(height: 16),
+//                 Text(
+//                   'برای انتخاب یا آپلود تصویر کلیک کنید',
+//                   style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+//                 ),
+//                 if (currentValue.isNotEmpty)
+//                   TextButton(
+//                     onPressed: () async {
+//                       Navigator.pop(context);
+//                       await _saveField(fieldKey, '');
+//                     },
+//                     child: const Text(
+//                       '🗑️ حذف تصویر',
+//                       style: TextStyle(color: Colors.red),
+//                     ),
+//                   ),
+//                 const SizedBox(height: 16),
+//               ],
+//             ),
+//           ),
+//         );
+//       },
+//     );
+//   }
+//
+//   // ============================================================
+//   // 📝 مودال ویرایش متن (الگوبرداری از صفحه لینک‌ها)
+//   // ============================================================
+//   void _showEditModal({
+//     required String fieldKey,
+//     required String label,
+//     required String currentValue,
+//     required IconData icon,
+//     TextInputType keyboardType = TextInputType.text,
+//     int maxLines = 1,
+//     int? maxLength,
+//     String? hintText,
+//     bool isSwitch = false,
+//     bool switchValue = false,
+//   }) {
+//     showModalBottomSheet(
+//       context: context,
+//       isScrollControlled: true,
+//       backgroundColor: Colors.transparent,
+//       builder: (context) {
+//         return _EditFieldBottomSheetSeo(
+//           fieldKey: fieldKey,
+//           label: label,
+//           currentValue: currentValue,
+//           icon: icon,
+//           keyboardType: keyboardType,
+//           maxLines: maxLines,
+//           maxLength: maxLength,
+//           hintText: hintText,
+//           isSwitch: isSwitch,
+//           switchValue: switchValue,
+//           onSave: _saveField,
+//         );
+//       },
+//     );
+//   }
+//
+//   // ============================================================
+//   // 📋 لیست فیلدها
+//   // ============================================================
+//   List<Map<String, dynamic>> get _fields {
+//     return [
+//       {'key': _fieldDisplayName, 'label': 'نام نمایشی', 'icon': Typicons.user, 'value': _displayName},
+//       {'key': _fieldBrandName, 'label': 'نام برند', 'icon': Typicons.briefcase, 'value': _brandName},
+//       {'key': _fieldJobTitle, 'label': 'عنوان شغلی', 'icon': Typicons.briefcase, 'value': _jobTitle},
+//       {'key': _fieldDescription, 'label': 'توضیحات', 'icon': Typicons.pencil, 'value': _description, 'maxLines': 3, 'maxLength': 5000},
+//       {'key': _fieldLocation, 'label': 'موقعیت مکانی', 'icon': Typicons.location, 'value': _location},
+//       {'key': _fieldProfileUrl, 'label': 'آدرس پروفایل', 'icon': Typicons.link, 'value': _profileUrl},
+//       {'key': _fieldSeoTitle, 'label': 'عنوان سئو', 'icon': Typicons.flow_parallel, 'value': _seoTitle, 'maxLength': 200},
+//       {'key': _fieldSeoDescription, 'label': 'توضیحات سئو', 'icon': Typicons.doc_text, 'value': _seoDescription, 'maxLines': 2, 'maxLength': 500},
+//       {'key': _fieldCanonicalUrl, 'label': 'آدرس Canonical', 'icon': Typicons.link, 'value': _canonicalUrl},
+//       {'key': _fieldAlternateNames, 'label': 'نام‌های جایگزین', 'icon': Typicons.user_add, 'value': _alternateNames, 'maxLines': 2, 'maxLength': 2000},
+//       {'key': _fieldSearchTerms, 'label': 'عبارات جستجو', 'icon': Typicons.search, 'value': _searchTerms, 'maxLines': 2, 'maxLength': 2000},
+//       {'key': _fieldKnowsAbout, 'label': 'تخصص‌ها', 'icon': Typicons.flag, 'value': _knowsAbout, 'maxLines': 2, 'maxLength': 2000},
+//       {'key': _fieldPwaEnabled, 'label': 'فعال بودن PWA', 'icon': Typicons.mobile, 'value': _pwaEnabled ? 'فعال' : 'غیرفعال', 'isSwitch': true, 'switchValue': _pwaEnabled},
+//     ];
+//   }
+//
+//   String _getFieldLabel(String key) {
+//     for (final field in _fields) {
+//       if (field['key'] == key) return field['label'];
+//     }
+//     return key;
+//   }
+//
+//   // ============================================================
+//   // پیام
+//   // ============================================================
+//   void _showSnackbar(String title, String message, {bool isError = false}) {
+//     ScaffoldMessenger.of(context).showSnackBar(
+//       SnackBar(
+//         content: Text('$title: $message'),
+//         backgroundColor: isError ? Colors.red : Colors.green,
+//         behavior: SnackBarBehavior.floating,
+//         duration: const Duration(seconds: 3),
+//       ),
+//     );
+//   }
+//
+//   // ============================================================
+//   // Build
+//   // ============================================================
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       appBar: AppBar(
+//         title: const Text('مدیریت سئو پروفایل'),
+//         backgroundColor: Colors.indigo.shade700,
+//         foregroundColor: Colors.white,
+//         actions: [
+//           IconButton(
+//             icon: const Icon(Typicons.arrows_cw),
+//             onPressed: _loadData,
+//             tooltip: 'به‌روزرسانی',
+//           ),
+//         ],
+//       ),
+//       body: _isLoading
+//           ? const Center(child: CircularProgressIndicator())
+//           : SingleChildScrollView(
+//         padding: const EdgeInsets.all(16),
+//         child: Column(
+//           crossAxisAlignment: CrossAxisAlignment.start,
+//           children: [
+//             // ===== توضیحات =====
+//             Container(
+//               padding: const EdgeInsets.all(12),
+//               decoration: BoxDecoration(
+//                 color: Colors.indigo.shade50,
+//                 borderRadius: BorderRadius.circular(12),
+//                 border: Border.all(color: Colors.indigo.shade200),
+//               ),
+//               child: const Row(
+//                 children: [
+//                   Icon(Typicons.info_outline, color: Colors.indigo),
+//                   SizedBox(width: 8),
+//                   Expanded(
+//                     child: Text(
+//                       'این اطلاعات برای سئو و شخصی‌سازی صفحه شما استفاده می‌شود.',
+//                       style: TextStyle(fontSize: 13),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== فیلدهای تصاویر =====
+//             const Text(
+//               '📸 تصاویر',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: [
+//                   _buildEditableField(
+//                     fieldKey: _fieldLauncherIcon,
+//                     label: 'آیکون لانچر',
+//                     value: _launcherIcon,
+//                     icon: Typicons.laptop,
+//                     isImage: true,
+//                   ),
+//                   _buildEditableField(
+//                     fieldKey: _fieldSplashLogoLight,
+//                     label: 'لوگوی اسپلش (تم روشن)',
+//                     value: _splashLogoLight,
+//                     icon: Typicons.sun,
+//                     isImage: true,
+//                   ),
+//                   _buildEditableField(
+//                     fieldKey: _fieldSplashLogoDark,
+//                     label: 'لوگوی اسپلش (تم تاریک)',
+//                     value: _splashLogoDark,
+//                     icon: Typicons.home,
+//                     isImage: true,
+//                     isDarkLogo: true,
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ===== فیلدهای اصلی =====
+//             const Text(
+//               '📋 اطلاعات اصلی',
+//               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+//             ),
+//             const SizedBox(height: 8),
+//             Card(
+//               child: Column(
+//                 children: _fields
+//                     .where((f) => !['PWA'].contains(f['label']))
+//                     .map((field) => _buildEditableField(
+//                   fieldKey: field['key'],
+//                   label: field['label'],
+//                   value: field['value'],
+//                   icon: field['icon'],
+//                   maxLines: field['maxLines'] ?? 1,
+//                   maxLength: field['maxLength'],
+//                   isSwitch: field['isSwitch'] ?? false,
+//                   switchValue: field['switchValue'] ?? false,
+//                 ))
+//                     .toList(),
+//               ),
+//             ),
+//
+//             const SizedBox(height: 16),
+//             if (_documentId.isNotEmpty)
+//               Container(
+//                 padding: const EdgeInsets.all(8),
+//                 decoration: BoxDecoration(
+//                   color: Colors.grey.shade100,
+//                   borderRadius: BorderRadius.circular(8),
+//                 ),
+//                 child: Row(
+//                   mainAxisAlignment: MainAxisAlignment.center,
+//                   children: [
+//                     Icon(Typicons.check_outline, color: Colors.green, size: 16),
+//                     const SizedBox(width: 8),
+//                     Text(
+//                       'شناسه سند: $_documentId',
+//                       style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+// }
+
+//
+// ============================================================
+// 📝 باتم‌شیت ویرایش فیلد (الگوبرداری از صفحه لینک‌ها)
+// ============================================================
+// class _EditFieldBottomSheetSeo extends StatefulWidget {
+//   final String fieldKey;
+//   final String label;
+//   final String currentValue;
+//   final IconData icon;
+//   final TextInputType keyboardType;
+//   final int maxLines;
+//   final int? maxLength;
+//   final String? hintText;
+//   final bool isSwitch;
+//   final bool switchValue;
+//   final Future<void> Function(String key, dynamic value) onSave;
+//
+//   const _EditFieldBottomSheetSeo({
+//     required this.fieldKey,
+//     required this.label,
+//     required this.currentValue,
+//     required this.icon,
+//     this.keyboardType = TextInputType.text,
+//     this.maxLines = 1,
+//     this.maxLength,
+//     this.hintText,
+//     this.isSwitch = false,
+//     this.switchValue = false,
+//     required this.onSave,
+//   });
+//
+//   @override
+//   State<_EditFieldBottomSheetSeo> createState() => _EditFieldBottomSheetStateSeo();
+// }
+//
+// class _EditFieldBottomSheetStateSeo extends State<_EditFieldBottomSheetSeo> {
+//   late final TextEditingController _textController;
+//   late final FocusNode _focusNode;
+//   late bool _switchValue;
+//   bool _isSaving = false;
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _textController = TextEditingController(text: widget.currentValue);
+//     _focusNode = FocusNode();
+//     _switchValue = widget.switchValue;
+//
+//     if (!widget.isSwitch) {
+//       WidgetsBinding.instance.addPostFrameCallback((_) {
+//         if (mounted) _focusNode.requestFocus();
+//       });
+//     }
+//   }
+//
+//   @override
+//   void dispose() {
+//     _textController.dispose();
+//     _focusNode.dispose();
+//     super.dispose();
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+//       decoration: const BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+//       ),
+//       child: SafeArea(
+//         top: false,
+//         child: SingleChildScrollView(
+//           child: Column(
+//             mainAxisSize: MainAxisSize.min,
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 'ویرایش ${widget.label}',
+//                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+//               ),
+//               const SizedBox(height: 16),
+//
+//               if (widget.isSwitch)
+//                 _buildSwitchField()
+//               else
+//                 _buildTextField(),
+//
+//               const SizedBox(height: 16),
+//               _buildActionButtons(),
+//               const SizedBox(height: 12),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+//
+//   Widget _buildSwitchField() {
+//     return Container(
+//       padding: const EdgeInsets.all(16),
+//       decoration: BoxDecoration(
+//         color: Colors.grey.shade50,
+//         borderRadius: BorderRadius.circular(16),
+//         border: Border.all(color: Colors.grey.shade200),
+//       ),
+//       child: Row(
+//         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//         children: [
+//           Expanded(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Text(
+//                   widget.label,
+//                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+//                 ),
+//                 Text(
+//                   _switchValue ? '✅ فعال' : '❌ غیرفعال',
+//                   style: TextStyle(
+//                     fontSize: 14,
+//                     color: _switchValue ? Colors.green : Colors.red,
+//                     fontWeight: FontWeight.w500,
+//                   ),
+//                 ),
+//               ],
+//             ),
+//           ),
+//           Switch(
+//             value: _switchValue,
+//             onChanged: (value) => setState(() => _switchValue = value),
+//             activeColor: Colors.indigo,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+//
+//   Widget _buildTextField() {
+//     return TextField(
+//       controller: _textController,
+//       focusNode: _focusNode,
+//       autofocus: true,
+//       decoration: InputDecoration(
+//         labelText: widget.label,
+//         prefixIcon: Icon(widget.icon, color: Colors.indigo),
+//         border: const OutlineInputBorder(
+//           borderRadius: BorderRadius.all(Radius.circular(12)),
+//         ),
+//         hintText: widget.hintText ?? 'لطفاً ${widget.label} را وارد کنید',
+//         counterText: widget.maxLength != null ? null : '',
+//         filled: true,
+//         fillColor: Colors.grey.shade50,
+//       ),
+//       keyboardType: widget.keyboardType,
+//       maxLines: widget.maxLines,
+//       maxLength: widget.maxLength,
+//     );
+//   }
+//
+//   Widget _buildActionButtons() {
+//     return Row(
+//       children: [
+//         Expanded(
+//           child: ElevatedButton(
+//             onPressed: _isSaving ? null : () async {
+//               setState(() => _isSaving = true);
+//               Navigator.pop(context);
+//               if (widget.isSwitch) {
+//                 await widget.onSave(widget.fieldKey, _switchValue);
+//               } else {
+//                 final value = _textController.text.trim();
+//                 if (value.isEmpty && widget.fieldKey != 'description') {
+//                   _showSnackbar('خطا', 'لطفاً مقدار را وارد کنید', isError: true);
+//                   setState(() => _isSaving = false);
+//                   return;
+//                 }
+//                 await widget.onSave(widget.fieldKey, value);
+//               }
+//             },
+//             style: ElevatedButton.styleFrom(
+//               backgroundColor: Colors.indigo.shade700,
+//               foregroundColor: Colors.white,
+//               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+//               elevation: 2,
+//               padding: const EdgeInsets.symmetric(vertical: 14),
+//             ),
+//             child: const Text(
+//               '💾 ذخیره',
+//               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+//             ),
+//           ),
+//         ),
+//         const SizedBox(width: 12),
+//         Expanded(
+//           child: OutlinedButton(
+//             onPressed: () => Navigator.pop(context),
+//             style: OutlinedButton.styleFrom(
+//               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+//               padding: const EdgeInsets.symmetric(vertical: 14),
+//             ),
+//             child: const Text('لغو', style: TextStyle(fontSize: 16)),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+//
+//   void _showSnackbar(String title, String message, {bool isError = false}) {
+//     ScaffoldMessenger.of(context).showSnackBar(
+//       SnackBar(
+//         content: Text('$title: $message'),
+//         backgroundColor: isError ? Colors.red : Colors.green,
+//         behavior: SnackBarBehavior.floating,
+//         duration: const Duration(seconds: 3),
+//       ),
+//     );
+//   }
+// }
