@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:html' as html;
 import 'dart:js' as js;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:heic_to_png_jpg/heic_to_png_jpg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,7 +129,7 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
       // تبدیل HEIC به JPG با کیفیت ۹۰
       final jpgBytes = await HeicConverter.convertToJPG(
         heicData: heicBytes,
-        quality: 90,
+        quality: 100,
       );
 
       print('✅ HEIC converted successfully!');
@@ -4608,6 +4609,9 @@ class _ImagePickerWithUploadAppwriteState
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['dummy'], '');
+  });
   await SharedPrefManager.init(); // ✅ اول این اجرا بشه
   await AppwriteService.init();
   runApp(const MyApp());
@@ -17603,7 +17607,6 @@ class ApiBucketScreen extends StatefulWidget {
   @override
   State<ApiBucketScreen> createState() => _ApiBucketScreenState();
 }
-
 class _ApiBucketScreenState extends State<ApiBucketScreen> {
   bool _isLoading = false;
   bool _isSaving = false;
@@ -17620,16 +17623,15 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   String _region = '';
   String _endpoint = '';
   String _publicUrl = '';
+  String _apiKeyPanel = '';
   bool _hasApiBucket = false;
 
-  // کنترل‌های فرم
-  // در بخش متغیرهای _ApiBucketScreenState اضافه کنید:
-  String _apiKeyPanel = '';
-
-// در بخش کنترلرها اضافه کنید:
-  final TextEditingController _apiKeyPanelController = TextEditingController();
+  // ✅ فقط این ۳ کنترلر فعال هستن (قابل ویرایش توسط کاربر)
   final TextEditingController _accessKeyController = TextEditingController();
   final TextEditingController _secretKeyController = TextEditingController();
+  final TextEditingController _apiKeyPanelController = TextEditingController();
+
+  // ❌ این کنترلرها فقط برای نمایش هستن (از سرور دریافت میشن)
   final TextEditingController _bucketController = TextEditingController();
   final TextEditingController _regionController = TextEditingController();
   final TextEditingController _endpointController = TextEditingController();
@@ -17645,16 +17647,27 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   void dispose() {
     _accessKeyController.dispose();
     _secretKeyController.dispose();
+    _apiKeyPanelController.dispose();
     _bucketController.dispose();
     _regionController.dispose();
     _endpointController.dispose();
     _publicUrlController.dispose();
-    _apiKeyPanelController.dispose();
     super.dispose();
   }
 
   // ============================================================
-  // بارگذاری داده‌ها
+  // 📥 بارگذاری داده‌ها از سرور و ذخیره در SharedPreferences
+  // ============================================================
+  //
+  // 🔄 این متد در ۲ حالت اجرا میشه:
+  // 1️⃣ وقتی صفحه باز میشه (initState)
+  // 2️⃣ وقتی کاربر روی دکمه 🔄 (به‌روزرسانی) کلیک میکنه
+  //
+  // 📌 کاری که انجام میده:
+  // 1. از سرور (Appwrite) اطلاعات api_bucket رو دریافت میکنه
+  // 2. اگر اطلاعات وجود داشت، همه رو در SharedPreferences ذخیره میکنه
+  // 3. اگر اطلاعات وجود نداشت، همه فیلدها رو خالی میذاره
+  // 4. اطلاعات رو در UI نمایش میده
   // ============================================================
   Future<void> _loadData() async {
     setState(() {
@@ -17662,39 +17675,67 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
     });
 
     try {
+      // 📥 دریافت از سرور
       final apiBucket = await AppwriteService.getApiBucketByProfileId(
         SharedPrefManager.userId,
       );
 
       if (apiBucket != null) {
+        // ✅ ذخیره در SharedPreferences (برای آپلود فایل)
+        // 🔑 اینجا همه اطلاعات حتی اگه خالی باشن، در SharedPreferences ذخیره میشن
+        await SharedPrefManager.saveArvanConfig(
+          accessKey: apiBucket['accessKey'] ?? '',
+          secretKey: apiBucket['secretKey'] ?? '',
+          bucket: apiBucket['bucket'] ?? '',        // ❌ خالی اگر در سرور نباشه
+          region: apiBucket['region'] ?? '',        // ❌ خالی اگر در سرور نباشه
+          endpoint: apiBucket['endpoint'] ?? '',    // ❌ خالی اگر در سرور نباشه
+          publicBaseUrl: apiBucket['publicUrl'] ?? '', // ❌ خالی اگر در سرور نباشه
+          profileId: SharedPrefManager.userId,
+          apiKeyPanel: apiBucket['apikeypanel'] ?? '',
+        );
+
         setState(() {
           _hasApiBucket = true;
           _documentId = apiBucket['id'];
           _accessKey = apiBucket['accessKey'] ?? '';
           _secretKey = apiBucket['secretKey'] ?? '';
-          _bucket = apiBucket['bucket'] ?? '';
-          _region = apiBucket['region'] ?? '';
-          _endpoint = apiBucket['endpoint'] ?? '';
-          _publicUrl = apiBucket['publicUrl'] ?? '';
+          _bucket = apiBucket['bucket'] ?? '';        // ❌ خالی اگر نباشه
+          _region = apiBucket['region'] ?? '';        // ❌ خالی اگر نباشه
+          _endpoint = apiBucket['endpoint'] ?? '';    // ❌ خالی اگر نباشه
+          _publicUrl = apiBucket['publicUrl'] ?? '';  // ❌ خالی اگر نباشه
+          _apiKeyPanel = apiBucket['apikeypanel'] ?? '';
 
-          _apiKeyPanel = apiBucket['apikeypanel'] ?? ''; // 🆕 اضافه شد
-
+          // ✅ فقط این ۳ تا قابل ویرایش هستن
           _accessKeyController.text = _accessKey;
           _secretKeyController.text = _secretKey;
+          _apiKeyPanelController.text = _apiKeyPanel;
+
+          // ❌ اینا فقط نمایشی هستن (از سرور اومدن)
           _bucketController.text = _bucket;
           _regionController.text = _region;
           _endpointController.text = _endpoint;
           _publicUrlController.text = _publicUrl;
-          _apiKeyPanelController.text = _apiKeyPanel; // 🆕 اضافه شد
-
 
           _isLoading = false;
         });
+
+        print('✅ اطلاعات از سرور دریافت و در SharedPreferences ذخیره شد');
       } else {
+        // 🆕 اگر هنوز رکوردی وجود نداره (مدیر سیستم هنوز ایجاد نکرده)
+        // 📌 همه فیلدها خالی میمونن
         setState(() {
           _hasApiBucket = false;
           _isLoading = false;
+          // ❌ همه چیز خالی بمونه
+          _accessKeyController.clear();
+          _secretKeyController.clear();
+          _apiKeyPanelController.clear();
+          _bucketController.clear();
+          _regionController.clear();
+          _endpointController.clear();
+          _publicUrlController.clear();
         });
+        print('⚠️ هیچ رکوردی برای این کاربر یافت نشد');
       }
     } catch (e) {
       setState(() {
@@ -17705,25 +17746,28 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   }
 
   // ============================================================
-  // ذخیره (ایجاد یا به‌روزرسانی)
+  // 📤 ذخیره (فقط ۳ فیلد قابل ویرایش توسط کاربر)
+  // ============================================================
+  //
+  // 🔄 این متد وقتی اجرا میشه که کاربر روی دکمه "ذخیره" یا "به‌روزرسانی" کلیک کنه
+  //
+  // 📌 کاری که انجام میده:
+  // 1. فقط ۳ فیلد (Access Key, Secret Key, API Key Panel) رو از کاربر میگیره
+  // 2. این ۳ فیلد رو به سرور ارسال میکنه (بقیه رو تغییر نمیده)
+  // 3. همه اطلاعات رو در SharedPreferences ذخیره میکنه
+  // 4. به کاربر پیام موفقیت نشون میده
   // ============================================================
   Future<void> _saveApiBucket() async {
+    // ✅ فقط این ۳ فیلد از کاربر گرفته میشه
     final accessKey = _accessKeyController.text.trim();
     final secretKey = _secretKeyController.text.trim();
-    final bucket = _bucketController.text.trim();
-    final region = _regionController.text.trim();
-    final endpoint = _endpointController.text.trim();
-    final publicUrl = _publicUrlController.text.trim();
-    final apiKeyPanel = _apiKeyPanelController.text.trim(); // 🆕 اضافه شد  final apiKeyPanel = _apiKeyPanelController.text.trim(); // 🆕 اضافه شد
-    if (accessKey.isEmpty ||
-        secretKey.isEmpty ||
-        bucket.isEmpty ||
-        apiKeyPanel.isEmpty ||
-        region.isEmpty ||
-        endpoint.isEmpty) {
+    final apiKeyPanel = _apiKeyPanelController.text.trim();
+
+    // ✅ فقط Access Key و Secret Key الزامی هستن
+    if (accessKey.isEmpty || secretKey.isEmpty) {
       _showSnackbar(
         'خطا',
-        'لطفاً تمام فیلدهای اجباری را پر کنید',
+        'لطفاً Access Key و Secret Key را وارد کنید',
         isError: true,
       );
       return;
@@ -17747,26 +17791,27 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
       bool success;
 
       if (_hasApiBucket && _documentId != null) {
+        // 📤 فقط این ۳ فیلد رو به سرور ارسال کن (بقیه بدون تغییر)
+        // 🔑 bucket, region, endpoint, publicUrl تغییر نمیکنن
         success = await AppwriteService.updateApiBucket(
           documentId: _documentId!,
           accessKey: accessKey,
           secretKey: secretKey,
-          bucket: bucket,
-          region: region,
-          endpoint: endpoint,
-          apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null, // 🆕 اضافه شد
-          publicUrl: publicUrl.isNotEmpty ? publicUrl : null,
+          apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null,
+          // ❌ bucket, region, endpoint, publicUrl رو به‌روزرسانی نکن
         );
       } else {
+        // ⚠️ این حالت نباید پیش بیاد چون مدیر سیستم قبلاً رکورد رو ساخته
+        // ولی اگر هم پیش اومد، فقط با همون ۳ فیلد ایجاد کن
         final result = await AppwriteService.createApiBucket(
           accessKey: accessKey,
           secretKey: secretKey,
-          bucket: bucket,
-          region: region,
-          endpoint: endpoint,
+          bucket: '',  // ❌ خالی
+          region: '',  // ❌ خالی
+          endpoint: '', // ❌ خالی
           profileId: SharedPrefManager.userId,
-          apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null, // 🆕 اضافه شد
-          publicUrl: publicUrl.isNotEmpty ? publicUrl : null,
+          apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null,
+          publicUrl: '', // ❌ خالی
         );
 
         success = result != null;
@@ -17776,15 +17821,17 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
       }
 
       if (success) {
+        // ✅ همه اطلاعات در SharedPreferences ذخیره میشه (برای آپلود)
+        // 🔑 اینجا همه اطلاعات (حتی اونایی که کاربر نمی‌بینه) ذخیره میشن
         await SharedPrefManager.saveArvanConfig(
           accessKey: accessKey,
           secretKey: secretKey,
-          bucket: bucket,
-          region: region,
-          endpoint: endpoint,
-          publicBaseUrl: publicUrl,
+          bucket: _bucket,        // ❌ همون مقداری که از سرور اومده (یا خالی)
+          region: _region,        // ❌ همون مقداری که از سرور اومده (یا خالی)
+          endpoint: _endpoint,    // ❌ همون مقداری که از سرور اومده (یا خالی)
+          publicBaseUrl: _publicUrl, // ❌ همون مقداری که از سرور اومده (یا خالی)
           profileId: SharedPrefManager.userId,
-          apiKeyPanel: apiKeyPanel, // 🆕 اضافه شد
+          apiKeyPanel: apiKeyPanel,
         );
 
         setState(() {
@@ -17792,14 +17839,11 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           _isSaving = false;
           _accessKey = accessKey;
           _secretKey = secretKey;
-          _bucket = bucket;
-          _region = region;
-          _endpoint = endpoint;
-          _publicUrl = publicUrl;
-          _apiKeyPanel = apiKeyPanel; // 🆕 اضافه شد
+          _apiKeyPanel = apiKeyPanel;
         });
 
         _showSnackbar('موفقیت', 'تنظیمات با موفقیت ذخیره شد');
+        print('✅ اطلاعات در SharedPreferences ذخیره شد');
       } else {
         setState(() {
           _isSaving = false;
@@ -17815,7 +17859,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   }
 
   // ============================================================
-  // حذف
+  // 🗑️ حذف کامل تنظیمات
   // ============================================================
   Future<void> _deleteApiBucket() async {
     if (_documentId == null) return;
@@ -17852,6 +17896,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
       final success = await AppwriteService.deleteApiBucket(_documentId!);
 
       if (success) {
+        // 🗑️ پاک کردن SharedPreferences
         await SharedPrefManager.clearArvanConfig();
 
         setState(() {
@@ -17864,14 +17909,15 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           _region = '';
           _endpoint = '';
           _publicUrl = '';
-          _apiKeyPanel = ''; // 🆕 اضافه شد
+          _apiKeyPanel = '';
+
           _accessKeyController.clear();
           _secretKeyController.clear();
+          _apiKeyPanelController.clear();
           _bucketController.clear();
           _regionController.clear();
           _endpointController.clear();
           _publicUrlController.clear();
-          _apiKeyPanelController.clear(); // 🆕 اضافه شد
         });
 
         _showSnackbar('موفقیت', 'تنظیمات با موفقیت حذف شد');
@@ -17904,24 +17950,23 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
   }
 
   // ============================================================
-  // ویجت فیلد با دکمه نمایش Secret Key
+  // ✅ ویجت فیلد قابل ویرایش (فقط ۳ فیلد)
   // ============================================================
-  Widget _buildTextField({
+  Widget _buildEditableField({
     required TextEditingController controller,
     required String label,
     required IconData icon,
     String? hint,
     bool obscure = false,
-    TextInputType keyboardType = TextInputType.text,
-    bool required = true,
     bool showVisibilityToggle = false,
+    bool required = true,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: TextField(
         controller: controller,
         obscureText: obscure,
-        keyboardType: keyboardType,
+        enabled: true,
         decoration: InputDecoration(
           labelText: required ? '$label *' : label,
           hintText: hint,
@@ -17942,7 +17987,31 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
               : null,
           border: const OutlineInputBorder(),
           filled: true,
-          fillColor: Colors.grey.shade50,
+          fillColor: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // ❌ ویجت فیلد نمایشی (غیرقابل ویرایش - از سرور میاد)
+  // ============================================================
+  Widget _buildDisplayField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: TextField(
+        controller: controller,
+        enabled: false,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon, color: Colors.grey),
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: Colors.grey.shade100,
         ),
       ),
     );
@@ -17960,7 +18029,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
           IconButton(
             icon: const Icon(Typicons.arrows_cw),
             onPressed: _loadData,
-            tooltip: 'به‌روزرسانی',
+            tooltip: 'دریافت اطلاعات از سرور',
           ),
         ],
       ),
@@ -18000,7 +18069,7 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                     child: Text(
                       _hasApiBucket
                           ? '✅ تنظیمات Arvan ذخیره شده است'
-                          : '⚠️ هنوز تنظیمات Arvan ذخیره نشده است',
+                          : '⚠️ تنظیمات توسط مدیر سیستم تکمیل نشده است',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: _hasApiBucket
@@ -18027,7 +18096,8 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        'این تنظیمات برای آپلود تصاویر در Arvan Cloud Storage استفاده می‌شود.',
+                        'تنظیمات Arvan Cloud برای آپلود تصاویر استفاده می‌شود.\n'
+                            'فیلدهای خاکستری توسط مدیر سیستم تنظیم شده‌اند.',
                         style: TextStyle(fontSize: 13),
                       ),
                     ),
@@ -18049,8 +18119,36 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    // Access Key
-                    _buildTextField(
+                    // ==========================================
+                    // 📝 بخش قابل ویرایش (۳ فیلد اول)
+                    // ==========================================
+                    Container(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: Colors.blue,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            '✏️ فیلدهای قابل ویرایش',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: Colors.blue,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 1️⃣ Access Key (قابل ویرایش)
+                    _buildEditableField(
                       controller: _accessKeyController,
                       label: 'Access Key',
                       icon: Typicons.key,
@@ -18058,8 +18156,8 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                     ),
                     const SizedBox(height: 8),
 
-                    // Secret Key (با دکمه نمایش)
-                    _buildTextField(
+                    // 2️⃣ Secret Key (قابل ویرایش)
+                    _buildEditableField(
                       controller: _secretKeyController,
                       label: 'Secret Key',
                       icon: Typicons.lock,
@@ -18068,86 +18166,144 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                       showVisibilityToggle: true,
                     ),
                     const SizedBox(height: 8),
-// بعد از فیلد Endpoint و قبل از Public URL اضافه کنید:
 
-// 🆕 API Key Panel
-                    _buildTextField(
+                    // 3️⃣ API Key Panel (قابل ویرایش - اختیاری)
+                    _buildEditableField(
                       controller: _apiKeyPanelController,
                       label: 'API Key Panel',
                       icon: Typicons.key_outline,
                       hint: 'کلید پنل API (اختیاری)',
                       required: false,
                     ),
-                    const SizedBox(height: 8),
-                    // Bucket
-                    _buildTextField(
+
+                    const Divider(height: 30),
+
+                    // ==========================================
+                    // 📋 بخش نمایشی (غیرقابل ویرایش - از سرور میاد)
+                    // ==========================================
+                    Container(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: Colors.grey,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            '📋 اطلاعات تنظیم شده توسط مدیر سیستم',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 4️⃣ Bucket (فقط نمایشی - از سرور)
+                    _buildDisplayField(
                       controller: _bucketController,
                       label: 'Bucket Name',
                       icon: Typicons.folder,
-                      hint: 'نام باکت',
                     ),
                     const SizedBox(height: 8),
 
-                    // Region
-                    _buildTextField(
+                    // 5️⃣ Region (فقط نمایشی - از سرور)
+                    _buildDisplayField(
                       controller: _regionController,
                       label: 'Region',
                       icon: Typicons.globe,
-                      hint: 'مثال: default',
                     ),
                     const SizedBox(height: 8),
 
-                    // Endpoint
-                    _buildTextField(
+                    // 6️⃣ Endpoint (فقط نمایشی - از سرور)
+                    _buildDisplayField(
                       controller: _endpointController,
                       label: 'Endpoint',
                       icon: Typicons.link,
-                      hint: 'مثال: https://storage.iran.liara.space',
                     ),
                     const SizedBox(height: 8),
 
-                    // Public URL (اختیاری)
-                    _buildTextField(
+                    // 7️⃣ Public URL (فقط نمایشی - از سرور)
+                    _buildDisplayField(
                       controller: _publicUrlController,
                       label: 'Public Base URL',
                       icon: Typicons.cloud,
-                      hint: 'مثال: https://cdn.yourdomain.com',
-                      required: false,
                     ),
                     const SizedBox(height: 8),
 
-                    // نمایش مقدار فعلی (در صورت وجود)
+                    // ==========================================
+                    // نمایش وضعیت فعلی
+                    // ==========================================
                     if (_hasApiBucket) ...[
                       const Divider(),
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
+                          color: Colors.grey.shade50,
                           borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.grey.shade200,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '📌 وضعیت فعلی:',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade700,
-                              ),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle,
+                                  color: Colors.green,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '✅ تنظیمات کامل است',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.green.shade700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 8),
                             Text(
                               '🔑 Access Key: ${_accessKey.isNotEmpty ? '✅ تنظیم شده' : '❌ خالی'}',
+                              style: TextStyle(fontSize: 12),
                             ),
                             Text(
                               '🔐 Secret Key: ${_secretKey.isNotEmpty ? '✅ تنظیم شده' : '❌ خالی'}',
+                              style: TextStyle(fontSize: 12),
                             ),
-                            Text('📦 Bucket: $_bucket'),
-                            Text('🌍 Region: $_region'),
-                            Text('🔗 Endpoint: $_endpoint'),
+                            if (_apiKeyPanel.isNotEmpty)
+                              Text(
+                                '🔑 API Key Panel: $_apiKeyPanel',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            Text(
+                              '📦 Bucket: ${_bucket.isNotEmpty ? _bucket : '❌ خالی'}',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            Text(
+                              '🌍 Region: ${_region.isNotEmpty ? _region : '❌ خالی'}',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            Text(
+                              '🔗 Endpoint: ${_endpoint.isNotEmpty ? _endpoint : '❌ خالی'}',
+                              style: TextStyle(fontSize: 12),
+                            ),
                             if (_publicUrl.isNotEmpty)
-                              Text('🌐 Public URL: $_publicUrl'),
-                            if (_apiKeyPanel.isNotEmpty) Text('🔑 API Key Panel: $_apiKeyPanel'), // 🆕 اضافه شد
+                              Text(
+                                '🌐 Public URL: $_publicUrl',
+                                style: TextStyle(fontSize: 12),
+                              ),
                           ],
                         ),
                       ),
@@ -18249,9 +18405,9 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
                   SizedBox(height: 4),
                   Text(
                     '• Access Key و Secret Key را از پنل Arvan دریافت کنید.\n'
-                        '• Bucket نام فضای ذخیره‌سازی شماست.\n'
-                        '• Endpoint آدرس سرور Arvan است.\n'
-                        '• Public URL برای نمایش عمومی تصاویر استفاده می‌شود.',
+                        '• API Key Panel برای ارتباط با پنل مدیریت استفاده می‌شود.\n'
+                        '• فیلدهای خاکستری توسط مدیر سیستم تنظیم شده‌اند.\n'
+                        '• برای دریافت اطلاعات از سرور، روی دکمه 🔄 کلیک کنید.',
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
@@ -18263,6 +18419,667 @@ class _ApiBucketScreenState extends State<ApiBucketScreen> {
     );
   }
 }
+
+//
+// class _ApiBucketScreenState extends State<ApiBucketScreen> {
+//   bool _isLoading = false;
+//   bool _isSaving = false;
+//   bool _isDeleting = false;
+//
+//   // کنترل نمایش/مخفی کردن Secret Key
+//   bool _obscureSecretKey = true;
+//
+//   // داده‌های api_bucket
+//   String? _documentId;
+//   String _accessKey = '';
+//   String _secretKey = '';
+//   String _bucket = '';
+//   String _region = '';
+//   String _endpoint = '';
+//   String _publicUrl = '';
+//   bool _hasApiBucket = false;
+//
+//   // کنترل‌های فرم
+//   // در بخش متغیرهای _ApiBucketScreenState اضافه کنید:
+//   String _apiKeyPanel = '';
+//
+// // در بخش کنترلرها اضافه کنید:
+//   final TextEditingController _apiKeyPanelController = TextEditingController();
+//   final TextEditingController _accessKeyController = TextEditingController();
+//   final TextEditingController _secretKeyController = TextEditingController();
+//   final TextEditingController _bucketController = TextEditingController();
+//   final TextEditingController _regionController = TextEditingController();
+//   final TextEditingController _endpointController = TextEditingController();
+//   final TextEditingController _publicUrlController = TextEditingController();
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _loadData();
+//   }
+//
+//   @override
+//   void dispose() {
+//     _accessKeyController.dispose();
+//     _secretKeyController.dispose();
+//     _bucketController.dispose();
+//     _regionController.dispose();
+//     _endpointController.dispose();
+//     _publicUrlController.dispose();
+//     _apiKeyPanelController.dispose();
+//     super.dispose();
+//   }
+//
+//   // ============================================================
+//   // بارگذاری داده‌ها
+//   // ============================================================
+//   Future<void> _loadData() async {
+//     setState(() {
+//       _isLoading = true;
+//     });
+//
+//     try {
+//       final apiBucket = await AppwriteService.getApiBucketByProfileId(
+//         SharedPrefManager.userId,
+//       );
+//
+//       if (apiBucket != null) {
+//         setState(() {
+//           _hasApiBucket = true;
+//           _documentId = apiBucket['id'];
+//           _accessKey = apiBucket['accessKey'] ?? '';
+//           _secretKey = apiBucket['secretKey'] ?? '';
+//           _bucket = apiBucket['bucket'] ?? '';
+//           _region = apiBucket['region'] ?? '';
+//           _endpoint = apiBucket['endpoint'] ?? '';
+//           _publicUrl = apiBucket['publicUrl'] ?? '';
+//
+//           _apiKeyPanel = apiBucket['apikeypanel'] ?? ''; // 🆕 اضافه شد
+//
+//           _accessKeyController.text = _accessKey;
+//           _secretKeyController.text = _secretKey;
+//           _bucketController.text = _bucket;
+//           _regionController.text = _region;
+//           _endpointController.text = _endpoint;
+//           _publicUrlController.text = _publicUrl;
+//           _apiKeyPanelController.text = _apiKeyPanel; // 🆕 اضافه شد
+//
+//
+//           _isLoading = false;
+//         });
+//       } else {
+//         setState(() {
+//           _hasApiBucket = false;
+//           _isLoading = false;
+//         });
+//       }
+//     } catch (e) {
+//       setState(() {
+//         _isLoading = false;
+//       });
+//       _showSnackbar('خطا', 'خطا در بارگذاری: $e', isError: true);
+//     }
+//   }
+//
+//   // ============================================================
+//   // ذخیره (ایجاد یا به‌روزرسانی)
+//   // ============================================================
+//   Future<void> _saveApiBucket() async {
+//     final accessKey = _accessKeyController.text.trim();
+//     final secretKey = _secretKeyController.text.trim();
+//     final bucket = _bucketController.text.trim();
+//     final region = _regionController.text.trim();
+//     final endpoint = _endpointController.text.trim();
+//     final publicUrl = _publicUrlController.text.trim();
+//     final apiKeyPanel = _apiKeyPanelController.text.trim(); // 🆕 اضافه شد  final apiKeyPanel = _apiKeyPanelController.text.trim(); // 🆕 اضافه شد
+//     if (accessKey.isEmpty ||
+//         secretKey.isEmpty ||
+//         bucket.isEmpty ||
+//         apiKeyPanel.isEmpty ||
+//         region.isEmpty ||
+//         endpoint.isEmpty) {
+//       _showSnackbar(
+//         'خطا',
+//         'لطفاً تمام فیلدهای اجباری را پر کنید',
+//         isError: true,
+//       );
+//       return;
+//     }
+//
+//     if (!SharedPrefManager.isLoggedIn) {
+//       _showSnackbar('خطا', 'لطفاً ابتدا وارد حساب کاربری شوید', isError: true);
+//       return;
+//     }
+//
+//     if (SharedPrefManager.userId.isEmpty) {
+//       _showSnackbar('خطا', 'شناسه کاربر یافت نشد', isError: true);
+//       return;
+//     }
+//
+//     setState(() {
+//       _isSaving = true;
+//     });
+//
+//     try {
+//       bool success;
+//
+//       if (_hasApiBucket && _documentId != null) {
+//         success = await AppwriteService.updateApiBucket(
+//           documentId: _documentId!,
+//           accessKey: accessKey,
+//           secretKey: secretKey,
+//           bucket: bucket,
+//           region: region,
+//           endpoint: endpoint,
+//           apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null, // 🆕 اضافه شد
+//           publicUrl: publicUrl.isNotEmpty ? publicUrl : null,
+//         );
+//       } else {
+//         final result = await AppwriteService.createApiBucket(
+//           accessKey: accessKey,
+//           secretKey: secretKey,
+//           bucket: bucket,
+//           region: region,
+//           endpoint: endpoint,
+//           profileId: SharedPrefManager.userId,
+//           apiKeyPanel: apiKeyPanel.isNotEmpty ? apiKeyPanel : null, // 🆕 اضافه شد
+//           publicUrl: publicUrl.isNotEmpty ? publicUrl : null,
+//         );
+//
+//         success = result != null;
+//         if (result != null) {
+//           _documentId = result['id'];
+//         }
+//       }
+//
+//       if (success) {
+//         await SharedPrefManager.saveArvanConfig(
+//           accessKey: accessKey,
+//           secretKey: secretKey,
+//           bucket: bucket,
+//           region: region,
+//           endpoint: endpoint,
+//           publicBaseUrl: publicUrl,
+//           profileId: SharedPrefManager.userId,
+//           apiKeyPanel: apiKeyPanel, // 🆕 اضافه شد
+//         );
+//
+//         setState(() {
+//           _hasApiBucket = true;
+//           _isSaving = false;
+//           _accessKey = accessKey;
+//           _secretKey = secretKey;
+//           _bucket = bucket;
+//           _region = region;
+//           _endpoint = endpoint;
+//           _publicUrl = publicUrl;
+//           _apiKeyPanel = apiKeyPanel; // 🆕 اضافه شد
+//         });
+//
+//         _showSnackbar('موفقیت', 'تنظیمات با موفقیت ذخیره شد');
+//       } else {
+//         setState(() {
+//           _isSaving = false;
+//         });
+//         _showSnackbar('خطا', 'خطا در ذخیره تنظیمات', isError: true);
+//       }
+//     } catch (e) {
+//       setState(() {
+//         _isSaving = false;
+//       });
+//       _showSnackbar('خطا', 'خطا: $e', isError: true);
+//     }
+//   }
+//
+//   // ============================================================
+//   // حذف
+//   // ============================================================
+//   Future<void> _deleteApiBucket() async {
+//     if (_documentId == null) return;
+//
+//     final confirm = await showDialog<bool>(
+//       context: context,
+//       builder: (context) => AlertDialog(
+//         title: const Text('حذف تنظیمات'),
+//         content: const Text(
+//           'آیا از حذف تنظیمات Arvan اطمینان دارید؟\n'
+//               'پس از حذف، امکان آپلود تصویر وجود نخواهد داشت.',
+//         ),
+//         actions: [
+//           TextButton(
+//             onPressed: () => Navigator.pop(context, false),
+//             child: const Text('لغو'),
+//           ),
+//           TextButton(
+//             onPressed: () => Navigator.pop(context, true),
+//             style: TextButton.styleFrom(foregroundColor: Colors.red),
+//             child: const Text('حذف'),
+//           ),
+//         ],
+//       ),
+//     );
+//
+//     if (confirm != true) return;
+//
+//     setState(() {
+//       _isDeleting = true;
+//     });
+//
+//     try {
+//       final success = await AppwriteService.deleteApiBucket(_documentId!);
+//
+//       if (success) {
+//         await SharedPrefManager.clearArvanConfig();
+//
+//         setState(() {
+//           _hasApiBucket = false;
+//           _isDeleting = false;
+//           _documentId = null;
+//           _accessKey = '';
+//           _secretKey = '';
+//           _bucket = '';
+//           _region = '';
+//           _endpoint = '';
+//           _publicUrl = '';
+//           _apiKeyPanel = ''; // 🆕 اضافه شد
+//           _accessKeyController.clear();
+//           _secretKeyController.clear();
+//           _bucketController.clear();
+//           _regionController.clear();
+//           _endpointController.clear();
+//           _publicUrlController.clear();
+//           _apiKeyPanelController.clear(); // 🆕 اضافه شد
+//         });
+//
+//         _showSnackbar('موفقیت', 'تنظیمات با موفقیت حذف شد');
+//       } else {
+//         setState(() {
+//           _isDeleting = false;
+//         });
+//         _showSnackbar('خطا', 'خطا در حذف تنظیمات', isError: true);
+//       }
+//     } catch (e) {
+//       setState(() {
+//         _isDeleting = false;
+//       });
+//       _showSnackbar('خطا', 'خطا: $e', isError: true);
+//     }
+//   }
+//
+//   // ============================================================
+//   // متدهای کمکی
+//   // ============================================================
+//   void _showSnackbar(String title, String message, {bool isError = false}) {
+//     ScaffoldMessenger.of(context).showSnackBar(
+//       SnackBar(
+//         content: Text('$title: $message'),
+//         backgroundColor: isError ? Colors.red : Colors.green,
+//         behavior: SnackBarBehavior.floating,
+//         duration: const Duration(seconds: 3),
+//       ),
+//     );
+//   }
+//
+//   // ============================================================
+//   // ویجت فیلد با دکمه نمایش Secret Key
+//   // ============================================================
+//   Widget _buildTextField({
+//     required TextEditingController controller,
+//     required String label,
+//     required IconData icon,
+//     String? hint,
+//     bool obscure = false,
+//     TextInputType keyboardType = TextInputType.text,
+//     bool required = true,
+//     bool showVisibilityToggle = false,
+//   }) {
+//     return Padding(
+//       padding: const EdgeInsets.symmetric(vertical: 6),
+//       child: TextField(
+//         controller: controller,
+//         obscureText: obscure,
+//         keyboardType: keyboardType,
+//         decoration: InputDecoration(
+//           labelText: required ? '$label *' : label,
+//           hintText: hint,
+//           prefixIcon: Icon(icon, color: Colors.blue),
+//           suffixIcon: showVisibilityToggle
+//               ? IconButton(
+//             icon: Icon(
+//               _obscureSecretKey ? Typicons.eye_outline : Typicons.eye,
+//               color: Colors.grey,
+//             ),
+//             onPressed: () {
+//               setState(() {
+//                 _obscureSecretKey = !_obscureSecretKey;
+//               });
+//             },
+//             tooltip: _obscureSecretKey ? 'نمایش کلید' : 'مخفی کردن کلید',
+//           )
+//               : null,
+//           border: const OutlineInputBorder(),
+//           filled: true,
+//           fillColor: Colors.grey.shade50,
+//         ),
+//       ),
+//     );
+//   }
+//
+//   // ============================================================
+//   // Build
+//   // ============================================================
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       appBar: CustomAppBar(
+//         title: 'تنظیمات Arvan Cloud',
+//         actions: [
+//           IconButton(
+//             icon: const Icon(Typicons.arrows_cw),
+//             onPressed: _loadData,
+//             tooltip: 'به‌روزرسانی',
+//           ),
+//         ],
+//       ),
+//       body: _isLoading
+//           ? const Center(child: CircularProgressIndicator())
+//           : SingleChildScrollView(
+//         padding: const EdgeInsets.all(16),
+//         child: Column(
+//           crossAxisAlignment: CrossAxisAlignment.start,
+//           children: [
+//             // ============================================
+//             // هدر با وضعیت
+//             // ============================================
+//             Container(
+//               padding: const EdgeInsets.all(16),
+//               decoration: BoxDecoration(
+//                 color: _hasApiBucket
+//                     ? Colors.green.shade50
+//                     : Colors.orange.shade50,
+//                 borderRadius: BorderRadius.circular(12),
+//                 border: Border.all(
+//                   color: _hasApiBucket
+//                       ? Colors.green.shade300
+//                       : Colors.orange.shade300,
+//                 ),
+//               ),
+//               child: Row(
+//                 children: [
+//                   Icon(
+//                     _hasApiBucket
+//                         ? Typicons.check_outline
+//                         : Typicons.warning,
+//                     color: _hasApiBucket ? Colors.green : Colors.orange,
+//                   ),
+//                   const SizedBox(width: 12),
+//                   Expanded(
+//                     child: Text(
+//                       _hasApiBucket
+//                           ? '✅ تنظیمات Arvan ذخیره شده است'
+//                           : '⚠️ هنوز تنظیمات Arvan ذخیره نشده است',
+//                       style: TextStyle(
+//                         fontWeight: FontWeight.bold,
+//                         color: _hasApiBucket
+//                             ? Colors.green.shade700
+//                             : Colors.orange.shade700,
+//                       ),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//             ),
+//             const SizedBox(height: 20),
+//
+//             // ============================================
+//             // توضیحات
+//             // ============================================
+//             Card(
+//               color: Colors.blue.shade50,
+//               child: Padding(
+//                 padding: const EdgeInsets.all(12),
+//                 child: Row(
+//                   children: [
+//                     const Icon(Typicons.info_outline, color: Colors.blue),
+//                     const SizedBox(width: 8),
+//                     const Expanded(
+//                       child: Text(
+//                         'این تنظیمات برای آپلود تصاویر در Arvan Cloud Storage استفاده می‌شود.',
+//                         style: TextStyle(fontSize: 13),
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//             ),
+//             const SizedBox(height: 16),
+//
+//             // ============================================
+//             // فرم ورودی
+//             // ============================================
+//             Card(
+//               elevation: 2,
+//               shape: RoundedRectangleBorder(
+//                 borderRadius: BorderRadius.circular(12),
+//               ),
+//               child: Padding(
+//                 padding: const EdgeInsets.all(16),
+//                 child: Column(
+//                   children: [
+//                     // Access Key
+//                     _buildTextField(
+//                       controller: _accessKeyController,
+//                       label: 'Access Key',
+//                       icon: Typicons.key,
+//                       hint: 'کلید دسترسی Arvan',
+//                     ),
+//                     const SizedBox(height: 8),
+//
+//                     // Secret Key (با دکمه نمایش)
+//                     _buildTextField(
+//                       controller: _secretKeyController,
+//                       label: 'Secret Key',
+//                       icon: Typicons.lock,
+//                       hint: 'کلید مخفی Arvan',
+//                       obscure: _obscureSecretKey,
+//                       showVisibilityToggle: true,
+//                     ),
+//                     const SizedBox(height: 8),
+// // بعد از فیلد Endpoint و قبل از Public URL اضافه کنید:
+//
+// // 🆕 API Key Panel
+//                     _buildTextField(
+//                       controller: _apiKeyPanelController,
+//                       label: 'API Key Panel',
+//                       icon: Typicons.key_outline,
+//                       hint: 'کلید پنل API (اختیاری)',
+//                       required: false,
+//                     ),
+//                     const SizedBox(height: 8),
+//                     // Bucket
+//                     _buildTextField(
+//                       controller: _bucketController,
+//                       label: 'Bucket Name',
+//                       icon: Typicons.folder,
+//                       hint: 'نام باکت',
+//                     ),
+//                     const SizedBox(height: 8),
+//
+//                     // Region
+//                     _buildTextField(
+//                       controller: _regionController,
+//                       label: 'Region',
+//                       icon: Typicons.globe,
+//                       hint: 'مثال: default',
+//                     ),
+//                     const SizedBox(height: 8),
+//
+//                     // Endpoint
+//                     _buildTextField(
+//                       controller: _endpointController,
+//                       label: 'Endpoint',
+//                       icon: Typicons.link,
+//                       hint: 'مثال: https://storage.iran.liara.space',
+//                     ),
+//                     const SizedBox(height: 8),
+//
+//                     // Public URL (اختیاری)
+//                     _buildTextField(
+//                       controller: _publicUrlController,
+//                       label: 'Public Base URL',
+//                       icon: Typicons.cloud,
+//                       hint: 'مثال: https://cdn.yourdomain.com',
+//                       required: false,
+//                     ),
+//                     const SizedBox(height: 8),
+//
+//                     // نمایش مقدار فعلی (در صورت وجود)
+//                     if (_hasApiBucket) ...[
+//                       const Divider(),
+//                       Container(
+//                         padding: const EdgeInsets.all(8),
+//                         decoration: BoxDecoration(
+//                           color: Colors.grey.shade100,
+//                           borderRadius: BorderRadius.circular(8),
+//                         ),
+//                         child: Column(
+//                           crossAxisAlignment: CrossAxisAlignment.start,
+//                           children: [
+//                             Text(
+//                               '📌 وضعیت فعلی:',
+//                               style: TextStyle(
+//                                 fontWeight: FontWeight.bold,
+//                                 color: Colors.grey.shade700,
+//                               ),
+//                             ),
+//                             const SizedBox(height: 4),
+//                             Text(
+//                               '🔑 Access Key: ${_accessKey.isNotEmpty ? '✅ تنظیم شده' : '❌ خالی'}',
+//                             ),
+//                             Text(
+//                               '🔐 Secret Key: ${_secretKey.isNotEmpty ? '✅ تنظیم شده' : '❌ خالی'}',
+//                             ),
+//                             Text('📦 Bucket: $_bucket'),
+//                             Text('🌍 Region: $_region'),
+//                             Text('🔗 Endpoint: $_endpoint'),
+//                             if (_publicUrl.isNotEmpty)
+//                               Text('🌐 Public URL: $_publicUrl'),
+//                             if (_apiKeyPanel.isNotEmpty) Text('🔑 API Key Panel: $_apiKeyPanel'), // 🆕 اضافه شد
+//                           ],
+//                         ),
+//                       ),
+//                     ],
+//                   ],
+//                 ),
+//               ),
+//             ),
+//             const SizedBox(height: 24),
+//
+//             // ============================================
+//             // دکمه‌های عملیات
+//             // ============================================
+//             Row(
+//               children: [
+//                 Expanded(
+//                   child: ElevatedButton(
+//                     onPressed: (_isSaving || _isDeleting)
+//                         ? null
+//                         : _saveApiBucket,
+//                     style: ElevatedButton.styleFrom(
+//                       backgroundColor: Colors.blue.shade700,
+//                       foregroundColor: Colors.white,
+//                       padding: const EdgeInsets.symmetric(vertical: 14),
+//                       shape: RoundedRectangleBorder(
+//                         borderRadius: BorderRadius.circular(12),
+//                       ),
+//                     ),
+//                     child: _isSaving
+//                         ? const SizedBox(
+//                       height: 20,
+//                       width: 20,
+//                       child: CircularProgressIndicator(
+//                         color: Colors.white,
+//                         strokeWidth: 2,
+//                       ),
+//                     )
+//                         : Text(
+//                       _hasApiBucket ? 'به‌روزرسانی' : 'ذخیره',
+//                       style: const TextStyle(fontSize: 16),
+//                     ),
+//                   ),
+//                 ),
+//                 if (_hasApiBucket) ...[
+//                   const SizedBox(width: 12),
+//                   Expanded(
+//                     child: ElevatedButton(
+//                       onPressed: (_isSaving || _isDeleting)
+//                           ? null
+//                           : _deleteApiBucket,
+//                       style: ElevatedButton.styleFrom(
+//                         backgroundColor: Colors.red,
+//                         foregroundColor: Colors.white,
+//                         padding: const EdgeInsets.symmetric(vertical: 14),
+//                         shape: RoundedRectangleBorder(
+//                           borderRadius: BorderRadius.circular(12),
+//                         ),
+//                       ),
+//                       child: _isDeleting
+//                           ? const SizedBox(
+//                         height: 20,
+//                         width: 20,
+//                         child: CircularProgressIndicator(
+//                           color: Colors.white,
+//                           strokeWidth: 2,
+//                         ),
+//                       )
+//                           : const Text(
+//                         'حذف',
+//                         style: TextStyle(fontSize: 16),
+//                       ),
+//                     ),
+//                   ),
+//                 ],
+//               ],
+//             ),
+//
+//             const SizedBox(height: 16),
+//
+//             // ============================================
+//             // راهنمایی
+//             // ============================================
+//             Container(
+//               padding: const EdgeInsets.all(12),
+//               decoration: BoxDecoration(
+//                 color: Colors.grey.shade100,
+//                 borderRadius: BorderRadius.circular(8),
+//               ),
+//               child: const Column(
+//                 crossAxisAlignment: CrossAxisAlignment.start,
+//                 children: [
+//                   Text(
+//                     '📖 راهنما:',
+//                     style: TextStyle(
+//                       fontWeight: FontWeight.bold,
+//                       fontSize: 14,
+//                     ),
+//                   ),
+//                   SizedBox(height: 4),
+//                   Text(
+//                     '• Access Key و Secret Key را از پنل Arvan دریافت کنید.\n'
+//                         '• Bucket نام فضای ذخیره‌سازی شماست.\n'
+//                         '• Endpoint آدرس سرور Arvan است.\n'
+//                         '• Public URL برای نمایش عمومی تصاویر استفاده می‌شود.',
+//                     style: TextStyle(fontSize: 12, color: Colors.grey),
+//                   ),
+//                 ],
+//               ),
+//             ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+// }
 
 enum EditFieldType {
   text,
