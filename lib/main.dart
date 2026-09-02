@@ -1359,6 +1359,8 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
 //   }
 // }
 
+
+
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final Color? backgroundColor;
