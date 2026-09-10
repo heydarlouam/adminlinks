@@ -42,9 +42,10 @@ dependencies:
   wolt_modal_sheet: ^0.11.0
   fluttericon: ^2.0.0
   shared_preferences: ^2.5.5
-
+  flutter_secure_storage: ^9.0.0
   heic_to_png_jpg: ^0.1.2
-
+  crypto: ^3.0.3
+  http_parser: ^4.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
