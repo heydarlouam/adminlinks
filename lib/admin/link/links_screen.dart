@@ -142,17 +142,36 @@ class _LinksScreenState extends State<LinksScreen> {
     }
   }
 
-  bool get _isProfileOnly {
-    final types = SharedPrefManager.userPageType;
-    return types.length == 1 && types.contains('profile');
+  // 🛡 دسترسی‌ها بر اساس page_type
+  bool get _canAccessLink => SharedPrefManager.canAccessLink;
+  bool get _canAccessAddress => SharedPrefManager.canAccessAddress;
+  bool get _canAccessDedicatedLink => SharedPrefManager.canAccessDedicatedLink;
+
+  /// 🛡 دسترسی لازم برای نوع لینک:
+  /// - custom (لینک اختصاصی) → dedicatedlink
+  /// - address (آدرس)        → address
+  /// - سایر انواع            → link
+  bool _canAccessType(String type) {
+    switch (type) {
+      case 'custom':
+        return _canAccessDedicatedLink;
+      case 'address':
+        return _canAccessAddress;
+      default:
+        return _canAccessLink;
+    }
   }
 
-  bool get _hasBasic => SharedPrefManager.userPageType.contains('basic');
-
-  bool get _canAddMoreLinks {
-    if (_hasBasic) return true;
-    if (_isProfileOnly) return _userLinks.length < 2;
-    return true;
+  /// 🛡 پیام مناسب برای نوع لینک
+  String _accessMessage(String type) {
+    switch (type) {
+      case 'custom':
+        return 'برای لینک اختصاصی به دسترسی dedicatedlink نیاز دارید';
+      case 'address':
+        return 'برای ثبت آدرس به دسترسی address نیاز دارید';
+      default:
+        return 'برای ثبت لینک جدید به دسترسی link نیاز دارید';
+    }
   }
 
   Map<String, List<Map<String, dynamic>>> _getGroupedUserLinks() {
@@ -173,6 +192,12 @@ class _LinksScreenState extends State<LinksScreen> {
   // ➕ افزودن لینک جدید
   // ============================================================
   void _showAddLinkBottomSheet() {
+    // 🛡 برای ثبت هر نوع لینکی نیاز به دسترسی link است
+    if (!_canAccessLink) {
+      _showErrorSnackbar('برای ثبت لینک جدید به دسترسی link نیاز دارید');
+      return;
+    }
+
     final Map<String, List<Map<String, dynamic>>> groupedCategories = {};
     for (final category in _categories) {
       final type = category['type'] as String;
@@ -245,6 +270,10 @@ class _LinksScreenState extends State<LinksScreen> {
                         ..._types.map((type) {
                           final categories = groupedCategories[type] ?? [];
                           if (categories.isEmpty)
+                            return const SizedBox.shrink();
+
+                          // 🛡 نوع‌هایی که کاربر به آن‌ها دسترسی ندارد را نشان نده
+                          if (!_canAccessType(type))
                             return const SizedBox.shrink();
 
                           return _buildTypeCategorySection(
@@ -427,6 +456,14 @@ class _LinksScreenState extends State<LinksScreen> {
   // ➕ ایجاد لینک جدید
   // ============================================================
   void _showCreateLinkBottomSheet(Map<String, dynamic> category) {
+    final categoryType = category['type'] as String? ?? 'custom';
+
+    // 🛡 بررسی دسترسی بر اساس نوع لینک
+    if (!_canAccessType(categoryType)) {
+      _showErrorSnackbar(_accessMessage(categoryType));
+      return;
+    }
+
     final existingCount = _userLinks
         .where(
           (link) =>
@@ -577,12 +614,19 @@ class _LinksScreenState extends State<LinksScreen> {
   // ✏️ ویرایش لینک
   // ============================================================
   void _showEditLinkBottomSheet(Map<String, dynamic> link) {
+    final linkType = link['type'] as String? ?? 'custom';
+
+    // 🛡 بررسی دسترسی بر اساس نوع لینک
+    if (!_canAccessType(linkType)) {
+      _showErrorSnackbar(_accessMessage(linkType));
+      return;
+    }
+
     final defaultCustomIcon = _categories.firstWhere(
       (cat) => cat['type'] == 'custom',
       orElse: () => {'icon_url': ''},
     );
 
-    final linkType = link['type'] as String? ?? 'custom';
     final typeColor = _typeColors[linkType] ?? Colors.blue;
 
     WoltModalSheet.show<void>(
@@ -747,11 +791,9 @@ class _LinksScreenState extends State<LinksScreen> {
     required String linkUrl,
     required String type,
   }) async {
-    if (!_canAddMoreLinks) {
-      final message = _isProfileOnly
-          ? 'کاربران پروفایل فقط می‌توانند ۲ لینک داشته باشند'
-          : 'محدودیت لینک';
-      _showErrorSnackbar(message);
+    // 🛡 بررسی دسترسی بر اساس نوع لینک
+    if (!_canAccessType(type)) {
+      _showErrorSnackbar(_accessMessage(type));
       return;
     }
 
@@ -791,6 +833,16 @@ class _LinksScreenState extends State<LinksScreen> {
     required String linkUrl,
     required String iconUrl,
   }) async {
+    final existing = _userLinks.firstWhere(
+      (link) => link['id'] == documentId,
+      orElse: () => <String, dynamic>{},
+    );
+    final type = existing['type']?.toString() ?? 'custom';
+    if (!_canAccessType(type)) {
+      _showErrorSnackbar(_accessMessage(type));
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -828,6 +880,16 @@ class _LinksScreenState extends State<LinksScreen> {
   }
 
   Future<void> _deleteLink(String documentId) async {
+    final existing = _userLinks.firstWhere(
+      (link) => link['id'] == documentId,
+      orElse: () => <String, dynamic>{},
+    );
+    final type = existing['type']?.toString() ?? 'custom';
+    if (!_canAccessType(type)) {
+      _showErrorSnackbar(_accessMessage(type));
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -907,43 +969,48 @@ class _LinksScreenState extends State<LinksScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _buildLinksBody(),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddLinkBottomSheet,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
-        label: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF3949AB), Color(0xFF5C6BC0)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF3949AB).withOpacity(0.4),
-                blurRadius: 15,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Typicons.plus_outline, color: Colors.white, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'افزودن لینک',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+      floatingActionButton: _canAccessLink
+          ? FloatingActionButton.extended(
+              onPressed: _showAddLinkBottomSheet,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+              label: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF3949AB), Color(0xFF5C6BC0)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF3949AB).withOpacity(0.4),
+                      blurRadius: 15,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Typicons.plus_outline, color: Colors.white, size: 20),
+                    SizedBox(width: 8),
+                    Text(
+                      'افزودن لینک',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : null,
     );
   }
 
@@ -1079,125 +1146,100 @@ class _LinksScreenState extends State<LinksScreen> {
   }
 
   // ============================================================
-  // 📌 کارت محدودیت
+  // 📌 کارت سطح دسترسی
   // ============================================================
   Widget _buildLimitInfo() {
-    if (!_isProfileOnly) {
-      if (_hasBasic) {
-        return Container(
-          padding: const EdgeInsets.all(14),
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Colors.green.shade50,
-                Colors.green.shade100.withOpacity(0.5),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.green.shade300, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade100,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Typicons.check_outline,
-                  color: Colors.green.shade700,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'دسترسی کامل',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Colors.green.shade800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'بیسیک - بدون محدودیت لینک',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.green.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-      return const SizedBox.shrink();
-    }
-
-    final remainingLinks = 2 - _userLinks.length;
-    final isLow = remainingLinks <= 0;
+    final accessItems = <Map<String, dynamic>>[
+      {'label': 'لینک', 'granted': _canAccessLink, 'icon': Typicons.link},
+      {
+        'label': 'آدرس',
+        'granted': _canAccessAddress,
+        'icon': Typicons.location,
+      },
+      {
+        'label': 'لینک اختصاصی',
+        'granted': _canAccessDedicatedLink,
+        'icon': Typicons.star,
+      },
+    ];
 
     return Container(
       padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: isLow
-              ? [Colors.red.shade50, Colors.red.shade100.withOpacity(0.5)]
-              : [Colors.blue.shade50, Colors.blue.shade100.withOpacity(0.5)],
+          colors: [Colors.blue.shade50, Colors.blue.shade100.withOpacity(0.5)],
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isLow ? Colors.red.shade300 : Colors.blue.shade300,
-          width: 1.5,
-        ),
+        border: Border.all(color: Colors.blue.shade300, width: 1.5),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isLow ? Colors.red.shade100 : Colors.blue.shade100,
+              color: Colors.blue.shade100,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              isLow ? Icons.warning_amber_rounded : Icons.lock_outline,
-              color: isLow ? Colors.red.shade700 : Colors.blue.shade700,
-              size: 20,
-            ),
+            child: Icon(Typicons.lock, color: Colors.blue.shade700, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isLow ? 'به محدودیت رسیدی' : 'محدودیت پروفایل',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: isLow ? Colors.red.shade800 : Colors.blue.shade800,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: accessItems.map((item) {
+                final granted = item['granted'] as bool;
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isLow
-                      ? 'برای افزودن بیشتر، بیسیک را فعال کن'
-                      : 'لینک‌های باقی‌مانده: $remainingLinks از ۲',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isLow ? Colors.red.shade700 : Colors.blue.shade700,
+                  decoration: BoxDecoration(
+                    color: granted
+                        ? Colors.green.shade100
+                        : Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: granted
+                          ? Colors.green.shade300
+                          : Colors.grey.shade400,
+                      width: 1,
+                    ),
                   ),
-                ),
-              ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        item['icon'] as IconData,
+                        size: 13,
+                        color: granted
+                            ? Colors.green.shade700
+                            : Colors.grey.shade600,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        item['label'] as String,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: granted
+                              ? Colors.green.shade800
+                              : Colors.grey.shade700,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        granted ? Typicons.check_outline : Typicons.cancel,
+                        size: 12,
+                        color: granted
+                            ? Colors.green.shade700
+                            : Colors.grey.shade600,
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
           ),
         ],

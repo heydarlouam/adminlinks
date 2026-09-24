@@ -235,30 +235,174 @@ class AppwriteService {
   }
 
   // ============================================================
-  // 🆕 getApiBucket (alias برای getApiBucketByProfileId)
+  //  دریافت اطلاعات پنل کاربر (expire_date / page_type) از پروژه دیگر
   // ============================================================
-  static Future<Map<String, dynamic>?> getApiBucket(String profileId) async {
-    return await getApiBucketByProfileId(profileId);
+  /// با استفاده از `apikey_panel` یک ریکوست POST به Edge Function پروژه
+  /// `pvexkrjvpluqrsqhtxkq` می‌زند و مقادیر `expire_date` و `page_type`
+  /// پروفایل کاربر را برمی‌گرداند.
+  ///
+  /// ساختار پاسخ:
+  /// ```
+  /// {
+  ///   "api_bucket": {
+  ///     "accessKey": "...", "secretKey": "...", "bucket": "...",
+  ///     "region": "...", "endpoint": "...", "publicUrl": "..."
+  ///   },
+  ///   "profile": {
+  ///     "expire_date": "1405-12-28",
+  ///     "page_type": "profile,menu,portfolio,..."
+  ///   }
+  /// }
+  /// ```
+  static const String _profileBucketUrl =
+      'https://pvexkrjvpluqrsqhtxkq.supabase.co/functions/v1/get-profile-bucket';
+
+  static Future<Map<String, dynamic>?> fetchProfileBucket({
+    required String apiKeyPanel,
+  }) async {
+    if (apiKeyPanel.isEmpty) {
+      print('⚠️ fetchProfileBucket: apikey_panel is empty');
+      return null;
+    }
+
+    try {
+      final response = await http.post(
+        Uri.parse(_profileBucketUrl),
+        headers: <String, String>{'Content-Type': 'application/json'},
+        body: jsonEncode(<String, String>{'apikey_panel': apiKeyPanel}),
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        print(
+          '❌ fetchProfileBucket: HTTP ${response.statusCode} -> ${response.body}',
+        );
+        return null;
+      }
+
+      final Map<String, dynamic> data =
+          jsonDecode(response.body) as Map<String, dynamic>;
+
+      print('✅ fetchProfileBucket: $data');
+
+      final profile = data['profile'];
+      if (profile is! Map) {
+        print('❌ fetchProfileBucket: invalid profile payload');
+        return null;
+      }
+
+      // 📦 کل پاسخ را برمی‌گردانیم تا `api_bucket` هم در دسترس باشد
+      // (آپلود عکسِ منو/نمونه‌کار/بنر/گواهی به این مقادیر نیاز دارد).
+      return Map<String, dynamic>.from(data);
+    } catch (e, stackTrace) {
+      print('❌ fetchProfileBucket ERROR: $e');
+      print('❌ STACK TRACE: $stackTrace');
+      return null;
+    }
   }
 
   // ============================================================
-  // 🗄️ Ticket State
+  // 🔄 همگام‌سازی expire_date و page_type با پنل کاربر
   // ============================================================
-  static Map<String, String> _ticketStates = {};
+  /// پروفایل را از Supabase می‌خواند، `apikey_panel` را ذخیره می‌کند، سپس
+  /// با آن مقادیر `expire_date` و `page_type` را از Edge Function گرفته و
+  /// هم در سشن محلی و هم در جدول `profiles` ذخیره می‌کند.
+  static Future<bool> refreshProfileFromPanel() async {
+    try {
+      final user = await findUserByPathUrl(SharedPrefManager.userPathUrl);
+      if (user == null) {
+        print('⚠️ refreshProfileFromPanel: user not found');
+        return false;
+      }
 
-  static String getTicketState(String profileId, String requestedType) {
-    final key = '$profileId:$requestedType';
-    return _ticketStates[key] ?? 'idle';
-  }
+      // 🆕 ذخیره apikey_panel
+      final apiKeyPanel = user['apikey_panel']?.toString() ?? '';
+      await SharedPrefManager.setApiKeyPanel(apiKeyPanel);
 
-  static void setTicketState(
-    String profileId,
-    String requestedType,
-    String state,
-  ) {
-    final key = '$profileId:$requestedType';
-    _ticketStates[key] = state;
-    print('📌 Ticket state updated: $key -> $state');
+      // 🌐 دریافت اطلاعات پنل
+      final bucket = await fetchProfileBucket(apiKeyPanel: apiKeyPanel);
+      if (bucket == null) return false;
+
+      final profile = bucket['profile'];
+      if (profile is! Map) {
+        print('❌ refreshProfileFromPanel: invalid profile payload');
+        return false;
+      }
+
+      // 📦 ذخیرهٔ تنظیمات فضای ابری (Arvan) برای آپلود عکس
+      // (منو / نمونه‌کار / بنر / گواهی). این مقادیر دیگر از جدول
+      // api_bucket خوانده نمی‌شوند — همگی از همین پاسخ می‌آیند.
+      final apiBucket = bucket['api_bucket'];
+      if (apiBucket is Map) {
+        await SharedPrefManager.saveArvanConfig(
+          accessKey:
+              apiBucket['accessKey']?.toString() ??
+              apiBucket['accesskey']?.toString() ??
+              '',
+          secretKey:
+              apiBucket['secretKey']?.toString() ??
+              apiBucket['secretkey']?.toString() ??
+              '',
+          bucket: apiBucket['bucket']?.toString() ?? '',
+          region: apiBucket['region']?.toString() ?? '',
+          endpoint: apiBucket['endpoint']?.toString() ?? '',
+          publicBaseUrl:
+              apiBucket['publicUrl']?.toString() ??
+              apiBucket['publicurl']?.toString() ??
+              '',
+          profileId: SharedPrefManager.userId,
+          apiKeyPanel: apiKeyPanel,
+        );
+        print('✅ refreshProfileFromPanel: api_bucket saved to prefs');
+      }
+
+      final expireDate =
+          profile['expire_date']?.toString() ??
+          SharedPrefManager.userExpireDate;
+
+      final pageTypeStr = profile['page_type']?.toString() ?? '';
+      final pageTypeList = pageTypeStr
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+
+      // 💾 ذخیره در سشن محلی
+      await SharedPrefManager.instance.setString(
+        SharedPrefManager.keyUserExpireDate,
+        expireDate,
+      );
+      await SharedPrefManager.instance.setStringList(
+        SharedPrefManager.keyUserPageType,
+        pageTypeList,
+      );
+      // 🆕 تاریخ ساخت پروفایل برای محاسبهٔ درصد پیشرفت اعتبار
+      await SharedPrefManager.setUserCreatedAt(user['created_at']?.toString());
+
+      // 🗄️ ذخیره در جدول profiles (Supabase)
+      final documentId =
+          user['document_id']?.toString() ?? user['id']?.toString() ?? '';
+      if (documentId.isNotEmpty) {
+        await _client
+            .from('profiles')
+            .update({
+              'expire_date': expireDate,
+              'page_type': pageTypeList.join(','),
+            })
+            .eq('id', documentId);
+        print('✅ refreshProfileFromPanel: profiles row updated');
+      }
+
+      print(
+        '✅ refreshProfileFromPanel: expire_date=$expireDate, '
+        'page_type=$pageTypeList',
+      );
+
+      return true;
+    } catch (e, stackTrace) {
+      print('❌ refreshProfileFromPanel ERROR: $e');
+      print('❌ STACK TRACE: $stackTrace');
+      return false;
+    }
   }
 
   // ============================================================
@@ -305,6 +449,7 @@ class AppwriteService {
         'page_type': response['page_type']?.toString() ?? '',
         'fonts': response['fonts']?.toString() ?? 'vazir',
         'created_at': response['created_at']?.toString() ?? '',
+        'apikey_panel': response['apikey_panel']?.toString() ?? '',
       };
     } catch (e) {
       print('❌ Error finding user: $e');
@@ -923,283 +1068,14 @@ class AppwriteService {
   }
 
   // ============================================================
-  // 🎫 تیکت‌ها
+  // 🗑️ بخش api_bucket حذف شد
+  // ------------------------------------------------------------
+  // جدول `api_bucket` از این پروژه پاک شده است. مقادیر فضای ابری
+  // (accessKey / secretKey / bucket / region / endpoint / publicUrl)
+  // حالا از پاسخِ `fetchProfileBucket` در داشبورد گرفته شده و در
+  // `SharedPrefManager` ذخیره می‌شوند. هر بخشی که به آپلود عکس نیاز
+  // دارد این مقادیر را از `SharedPrefManager` می‌خواند.
   // ============================================================
-  static Future<List<Map<String, dynamic>>> getTickets(String profileId) async {
-    try {
-      final response = await _client
-          .from('tickets')
-          .select()
-          .eq('profiles_id', profileId)
-          .order('created_at', ascending: false);
-
-      return List<Map<String, dynamic>>.from(response);
-    } catch (e) {
-      print('❌ Error getting tickets: $e');
-      return [];
-    }
-  }
-
-  static Future<Map<String, dynamic>?> createTicket({
-    required String profileId,
-    required String fullname,
-    required String phone,
-    required String pathUrl,
-    required String requestedType,
-    required String message,
-  }) async {
-    try {
-      return await _client
-          .from('tickets')
-          .insert({
-            'profiles_id': profileId,
-            'fullname': fullname,
-            'phone': phone,
-            'path_url': pathUrl,
-            'requested_type': requestedType,
-            'status': 'pending',
-            'message': message,
-          })
-          .select()
-          .single();
-    } catch (e) {
-      print('❌ Error creating ticket: $e');
-      return null;
-    }
-  }
-
-  static Future<Map<String, dynamic>?> createTicketWithState({
-    required String profileId,
-    required String fullname,
-    required String phone,
-    required String pathUrl,
-    required String requestedType,
-    required String message,
-  }) async {
-    final localState = getTicketState(profileId, requestedType);
-    if (localState == 'pending') {
-      print('⏳ Ticket already pending locally for $requestedType');
-      return null;
-    }
-
-    final existingTicket = await getTicketStatus(profileId, requestedType);
-    if (existingTicket != null) {
-      final status = existingTicket['status'] ?? 'pending';
-      setTicketState(profileId, requestedType, status);
-
-      if (status == 'pending' || status == 'active') {
-        print('⏳ Ticket already exists with status: $status');
-        return existingTicket;
-      }
-
-      if (status == 'approved' || status == 'active') {
-        print('❌ Ticket already $status, cannot create new one');
-        return null;
-      }
-    }
-
-    final newTicket = await createTicket(
-      profileId: profileId,
-      fullname: fullname,
-      phone: phone,
-      pathUrl: pathUrl,
-      requestedType: requestedType,
-      message: message,
-    );
-
-    if (newTicket != null) {
-      setTicketState(profileId, requestedType, 'pending');
-    }
-
-    return newTicket;
-  }
-
-  // 🆕 متد قدیمی - با پارامتر id
-  static Future<bool> updateTicketStatus({
-    String? documentId,
-    String? id,
-    required String status,
-  }) async {
-    final targetId = documentId ?? id;
-    if (targetId == null) {
-      print('❌ No id provided');
-      return false;
-    }
-
-    try {
-      await _client
-          .from('tickets')
-          .update({'status': status})
-          .eq('id', targetId);
-      return true;
-    } catch (e) {
-      print('❌ Error updating ticket status: $e');
-      return false;
-    }
-  }
-
-  static Future<Map<String, dynamic>?> getTicketStatus(
-    String profileId,
-    String requestedType,
-  ) async {
-    try {
-      final response = await _client
-          .from('tickets')
-          .select()
-          .eq('profiles_id', profileId)
-          .eq('requested_type', requestedType)
-          .limit(1)
-          .maybeSingle();
-
-      if (response != null) {
-        final status = response['status']?.toString() ?? 'pending';
-        setTicketState(profileId, requestedType, status);
-      }
-
-      return response;
-    } catch (e) {
-      print('❌ Error getting ticket status: $e');
-      return null;
-    }
-  }
-
-  static Future<bool> hasPendingTicket(String profileId, String type) async {
-    try {
-      final response = await _client
-          .from('tickets')
-          .select()
-          .eq('profiles_id', profileId)
-          .eq('requested_type', type)
-          .eq('status', 'pending')
-          .limit(1);
-
-      return (response as List).isNotEmpty;
-    } catch (e) {
-      print('❌ Error checking pending ticket: $e');
-      return false;
-    }
-  }
-
-  static Future<Map<String, dynamic>?> getApiBucketByProfileId(
-    String profileId,
-  ) async {
-    try {
-      return await _client
-          .from('api_bucket')
-          .select()
-          .eq('profiles_id', profileId)
-          .maybeSingle();
-    } catch (e) {
-      print('❌ Error getting api_bucket: $e');
-      return null;
-    }
-  }
-
-  static Future<Map<String, dynamic>?> loadAndSaveApiBucket(
-    String profileId,
-  ) async {
-    try {
-      final apiBucket = await getApiBucketByProfileId(profileId);
-
-      if (apiBucket != null) {
-        await SharedPrefManager.saveArvanConfig(
-          accessKey: apiBucket['accesskey']?.toString() ?? '',
-          secretKey: apiBucket['secretkey']?.toString() ?? '',
-          bucket: apiBucket['bucket']?.toString() ?? '',
-          region: apiBucket['region']?.toString() ?? '',
-          endpoint: apiBucket['endpoint']?.toString() ?? '',
-          publicBaseUrl: apiBucket['publicurl']?.toString() ?? '',
-          profileId: profileId,
-          apiKeyPanel: apiBucket['apikeypanel']?.toString() ?? '',
-        );
-
-        print('✅ ApiBucket loaded and saved to SharedPreferences');
-        return apiBucket;
-      }
-
-      print('⚠️ No api_bucket found for profile_id: $profileId');
-      return null;
-    } catch (e) {
-      print('❌ Error loading api_bucket: $e');
-      return null;
-    }
-  }
-
-  static Future<Map<String, dynamic>?> createApiBucket({
-    required String accessKey,
-    required String secretKey,
-    required String bucket,
-    required String region,
-    required String endpoint,
-    required String profileId,
-    String? publicUrl,
-    String? apiKeyPanel,
-  }) async {
-    try {
-      return await _client
-          .from('api_bucket')
-          .insert({
-            'profiles_id': profileId,
-            'accesskey': accessKey,
-            'secretkey': secretKey,
-            'bucket': bucket,
-            'region': region,
-            'endpoint': endpoint,
-            'publicurl': publicUrl ?? '',
-            'apikeypanel': apiKeyPanel ?? '',
-          })
-          .select()
-          .single();
-    } catch (e) {
-      print('❌ Error creating api_bucket: $e');
-      return null;
-    }
-  }
-
-  static Future<bool> updateApiBucket({
-    required String documentId,
-    String? accessKey,
-    String? secretKey,
-    String? bucket,
-    String? region,
-    String? endpoint,
-    String? publicUrl,
-    String? apiKeyPanel,
-  }) async {
-    try {
-      final data = <String, dynamic>{};
-      if (accessKey != null) data['accesskey'] = accessKey;
-      if (secretKey != null) data['secretkey'] = secretKey;
-      if (bucket != null) data['bucket'] = bucket;
-      if (region != null) data['region'] = region;
-      if (endpoint != null) data['endpoint'] = endpoint;
-      if (publicUrl != null) data['publicurl'] = publicUrl;
-      if (apiKeyPanel != null) data['apikeypanel'] = apiKeyPanel;
-
-      if (data.isEmpty) return true;
-
-      await _client.from('api_bucket').update(data).eq('id', documentId);
-      return true;
-    } catch (e) {
-      print('❌ Error updating api_bucket: $e');
-      return false;
-    }
-  }
-
-  static Future<bool> deleteApiBucket(String documentId) async {
-    try {
-      await _client.from('api_bucket').delete().eq('id', documentId);
-      return true;
-    } catch (e) {
-      print('❌ Error deleting api_bucket: $e');
-      return false;
-    }
-  }
-
-  static Future<bool> hasApiBucket(String profileId) async {
-    final apiBucket = await getApiBucketByProfileId(profileId);
-    return apiBucket != null;
-  }
 
   static Future<Map<String, dynamic>?> getSeoProfile(String profileId) async {
     try {
@@ -1534,6 +1410,7 @@ class AppwriteService {
     bool saveContact = false,
     bool viewPhoneNumber = false,
     String expireDate = '',
+    String createdAt = '',
   }) async {
     await SharedPrefManager.saveUserSession(
       userId: userId,
@@ -1553,6 +1430,7 @@ class AppwriteService {
       saveContact: saveContact,
       viewPhoneNumber: viewPhoneNumber,
       expireDate: expireDate,
+      createdAt: createdAt,
     );
   }
 

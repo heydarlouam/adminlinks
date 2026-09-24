@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:adminlinks/admin/auth_login.dart';
+import 'package:adminlinks/admin/drawer_menu.dart';
 
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
@@ -40,6 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _userSaveContact = false;
   bool _userViewPhoneNumber = false;
   String _userExpireDate = '';
+  String _userCreatedAt = '';
   String _documentId = '';
 
   static const String _fieldFullname = 'fullname';
@@ -84,6 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _userSaveContact = SharedPrefManager.userSaveContact;
       _userViewPhoneNumber = SharedPrefManager.userViewPhoneNumber;
       _userExpireDate = SharedPrefManager.userExpireDate;
+      _userCreatedAt = SharedPrefManager.userCreatedAt?.toIso8601String() ?? '';
       _documentId = SharedPrefManager.documentId;
     });
   }
@@ -96,6 +99,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SharedPrefManager.userPathUrl,
       );
       print('🔍 _refreshUserData: user = $user');
+      print('🔍 _refreshUserData: user = ${user.toString()}');
 
       if (user != null) {
         final pageTypeStr = user['page_type']?.toString() ?? '';
@@ -133,9 +137,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           saveContact: user['save_contact'] == true,
           viewPhoneNumber: user['view_phone_number'] == true,
           expireDate: user['expire_date']?.toString() ?? '',
+          createdAt: user['created_at']?.toString() ?? '',
         );
 
         print('🔍 _refreshUserData: session saved');
+
+        // 🔄 به MainScreen اطلاع بده تا منو بر اساس page_type جدید بازسازی شود
+        profileRefreshNotifier.value++;
 
         if (!mounted) return;
         _loadUserData();
@@ -392,6 +400,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           saveContact: updates['saveContact'],
           viewPhoneNumber: updates['viewPhoneNumber'],
           expireDate: updates['expireDate'],
+          createdAt: _userCreatedAt,
         );
         _loadUserData();
         _showSuccessSnackbar('اطلاعات با موفقیت به‌روزرسانی شد');
@@ -638,23 +647,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ============================================================
   Widget _buildPageTypeInfo() {
     final types = SharedPrefManager.userPageType;
-    String status = '';
-    Color color = Colors.grey;
-    IconData icon = Typicons.info_outline;
 
-    if (types.contains('profile') && types.length == 1) {
-      status = 'پروفایل (محدود: ۲ لینک + ۱ کارت)';
-      color = const Color(0xFF1976D2);
-      icon = Icons.lock_outline;
-    } else if (types.contains('basic')) {
-      status = 'بیسیک (دسترسی کامل)';
-      color = const Color(0xFF00897B);
-      icon = Icons.verified;
-    } else {
-      status = types.join(' • ');
-      color = const Color(0xFF7B1FA2);
-      icon = Icons.star_outline;
-    }
+    // 🛡 لیست کامل دسترسی‌های ممکن بر اساس page_type
+    const allAccess = <Map<String, dynamic>>[
+      {'key': 'profile', 'label': 'پروفایل'},
+      {'key': 'menu', 'label': 'منوها'},
+      {'key': 'portfolio', 'label': 'نمونه کارها'},
+      {'key': 'reserve', 'label': 'نوبت‌دهی'},
+      {'key': 'banner', 'label': 'بنرها'},
+      {'key': 'license', 'label': 'مجوزها'},
+      {'key': 'dedicatedlink', 'label': 'لینک اختصاصی'},
+      {'key': 'link', 'label': 'لینک‌ها'},
+      {'key': 'address', 'label': 'آدرس‌ها'},
+      {'key': 'cardnumber', 'label': 'کارت‌های بانکی'},
+    ];
+
+    final color = const Color(0xFF7B1FA2);
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 12),
@@ -671,40 +679,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 20),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Typicons.lock, color: color, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'سطح دسترسی (page_type)',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      types.isEmpty
+                          ? 'بدون دسترسی'
+                          : '${types.length} دسترسی فعال',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'نوع حساب',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w500,
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: allAccess.map((item) {
+              final granted = types.contains(item['key']);
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: granted ? Colors.green.shade50 : Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: granted
+                        ? Colors.green.shade300
+                        : Colors.grey.shade300,
+                    width: 1,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  status,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                    fontSize: 13,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      granted ? Typicons.check_outline : Typicons.cancel,
+                      size: 12,
+                      color: granted
+                          ? Colors.green.shade700
+                          : Colors.grey.shade500,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      item['label'] as String,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: granted
+                            ? Colors.green.shade800
+                            : Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            }).toList(),
           ),
         ],
       ),

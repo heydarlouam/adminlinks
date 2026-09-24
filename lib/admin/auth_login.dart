@@ -1,5 +1,3 @@
-
-
 import 'dart:async';
 
 import 'package:adminlinks/admin/drawer_menu.dart';
@@ -13,8 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fluttericon/typicons_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-
-
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
@@ -22,8 +18,7 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen>
-    with TickerProviderStateMixin {
+class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _rememberMe = false;
@@ -64,9 +59,10 @@ class _AuthScreenState extends State<AuthScreen>
       duration: const Duration(milliseconds: 800),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
-    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _fadeController, curve: Curves.easeOut));
 
     _slideAnimation =
         Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(
@@ -123,8 +119,11 @@ class _AuthScreenState extends State<AuthScreen>
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      _showSnackbar('خطا', 'لطفاً ایمیل و رمز عبور را وارد کنید',
-          isError: true);
+      _showSnackbar(
+        'خطا',
+        'لطفاً ایمیل و رمز عبور را وارد کنید',
+        isError: true,
+      );
       return;
     }
 
@@ -185,14 +184,11 @@ class _AuthScreenState extends State<AuthScreen>
         saveContact: profile['save_contact'] == true,
         viewPhoneNumber: profile['view_phone_number'] == true,
         expireDate: profile['expire_date']?.toString() ?? '',
+        createdAt: profile['created_at']?.toString() ?? '',
       );
 
-      final userPageTypes = SharedPrefManager.userPageType;
-      if (userPageTypes.contains('menu') ||
-          userPageTypes.contains('portfolio')) {
-        await _loadApiBucket(profile['id']?.toString() ?? '');
-      }
-
+      // 📦 تنظیمات فضای ابری (Arvan) در داشبورد و از طریق
+      // `refreshProfileFromPanel` در SharedPrefManager ذخیره می‌شوند.
       TextInput.finishAutofillContext();
       setState(() => _isLoading = false);
       _showSnackbar('موفقیت', 'ورود با موفقیت انجام شد');
@@ -212,26 +208,6 @@ class _AuthScreenState extends State<AuthScreen>
     }
   }
 
-  Future<void> _loadApiBucket(String profileId) async {
-    try {
-      final apiBucket = await AppwriteService.getApiBucket(profileId);
-      if (apiBucket != null) {
-        await SharedPrefManager.saveArvanConfig(
-          accessKey: apiBucket['accesskey']?.toString() ?? '',
-          secretKey: apiBucket['secretkey']?.toString() ?? '',
-          bucket: apiBucket['bucket']?.toString() ?? '',
-          region: apiBucket['region']?.toString() ?? '',
-          endpoint: apiBucket['endpoint']?.toString() ?? '',
-          publicBaseUrl: apiBucket['publicurl']?.toString() ?? '',
-          profileId: profileId,
-          apiKeyPanel: apiBucket['apikeypanel']?.toString() ?? '',
-        );
-      }
-    } catch (e) {
-      print('❌ Error loading api_bucket: $e');
-    }
-  }
-
   void _showSnackbar(String title, String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -247,9 +223,7 @@ class _AuthScreenState extends State<AuthScreen>
         ),
         backgroundColor: isError ? Colors.red.shade600 : Colors.green.shade600,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(16),
         duration: const Duration(seconds: 3),
       ),
@@ -334,8 +308,6 @@ class _AuthScreenState extends State<AuthScreen>
                   ),
                 ),
               ),
-
-
             ],
           ),
         ),
@@ -398,11 +370,7 @@ class _AuthScreenState extends State<AuthScreen>
               ),
             ],
           ),
-          child: const Icon(
-            Typicons.link,
-            size: 55,
-            color: _primaryDark,
-          ),
+          child: const Icon(Typicons.link, size: 55, color: _primaryDark),
         ),
         const SizedBox(height: 16),
         const Text(
@@ -465,10 +433,7 @@ class _AuthScreenState extends State<AuthScreen>
           const SizedBox(height: 6),
           Text(
             'برای ادامه وارد حساب کاربری شو',
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.grey.shade600,
-            ),
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 28),
@@ -481,10 +446,7 @@ class _AuthScreenState extends State<AuthScreen>
             icon: Typicons.mail,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            autofillHints: const [
-              AutofillHints.username,
-              AutofillHints.email,
-            ],
+            autofillHints: const [AutofillHints.username, AutofillHints.email],
           ),
           const SizedBox(height: 16),
 
@@ -500,9 +462,7 @@ class _AuthScreenState extends State<AuthScreen>
             onFieldSubmitted: (_) => _login(),
             suffixIcon: IconButton(
               icon: Icon(
-                _obscurePassword
-                    ? Typicons.eye_outline
-                    : Typicons.eye,
+                _obscurePassword ? Typicons.eye_outline : Typicons.eye,
                 color: Colors.grey.shade500,
                 size: 20,
               ),
@@ -534,9 +494,7 @@ class _AuthScreenState extends State<AuthScreen>
                         width: 20,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: _rememberMe
-                              ? _primaryMid
-                              : Colors.transparent,
+                          color: _rememberMe ? _primaryMid : Colors.transparent,
                           border: Border.all(
                             color: _rememberMe
                                 ? _primaryMid
@@ -547,10 +505,10 @@ class _AuthScreenState extends State<AuthScreen>
                         ),
                         child: _rememberMe
                             ? const Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: 14,
-                        )
+                                Icons.check,
+                                color: Colors.white,
+                                size: 14,
+                              )
                             : null,
                       ),
                       const SizedBox(width: 8),
@@ -626,23 +584,17 @@ class _AuthScreenState extends State<AuthScreen>
           ),
         ),
         TextFormField(
-          enabled: !_isLoading,  // ✅ این خط رو اضافه کن
+          enabled: !_isLoading, // ✅ این خط رو اضافه کن
           controller: controller,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
           obscureText: obscureText,
           autofillHints: autofillHints,
           onFieldSubmitted: onFieldSubmitted,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(
-              color: Colors.grey.shade400,
-              fontSize: 14,
-            ),
+            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
             prefixIcon: Container(
               margin: const EdgeInsets.all(12),
               padding: const EdgeInsets.all(8),
@@ -681,7 +633,7 @@ class _AuthScreenState extends State<AuthScreen>
     );
   }
 
-// 🎯 دکمه لاگین با گرادیانت
+  // 🎯 دکمه لاگین با گرادیانت
   Widget _buildLoginButton() {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
@@ -689,58 +641,51 @@ class _AuthScreenState extends State<AuthScreen>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: _isLoading
-              ? [
-            _primaryMid.withOpacity(0.5),
-            _primaryLight.withOpacity(0.5),
-          ]
+              ? [_primaryMid.withOpacity(0.5), _primaryLight.withOpacity(0.5)]
               : [_primaryMid, _primaryLight],
         ),
         borderRadius: BorderRadius.circular(14),
         boxShadow: _isLoading
             ? [] // وقتی لودینگه، سایه حذف میشه
             : [
-          BoxShadow(
-            color: _primaryMid.withOpacity(0.4),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
+                BoxShadow(
+                  color: _primaryMid.withOpacity(0.4),
+                  blurRadius: 15,
+                  offset: const Offset(0, 8),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _isLoading ? null : _login,  // ✅ غیرفعال کردن کلیک
+          onTap: _isLoading ? null : _login, // ✅ غیرفعال کردن کلیک
           borderRadius: BorderRadius.circular(14),
           child: Center(
             child: _isLoading
                 ? const SizedBox(
-              height: 24,
-              width: 24,
-              child: CircularProgressIndicator(
-                color: Colors.white,
-                strokeWidth: 2.5,
-              ),
-            )
+                    height: 24,
+                    width: 24,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                    ),
+                  )
                 : const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'ورود به حساب',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'ورود به حساب',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Icon(Typicons.right_open, color: Colors.white, size: 18),
+                    ],
                   ),
-                ),
-                SizedBox(width: 8),
-                Icon(
-                  Typicons.right_open,
-                  color: Colors.white,
-                  size: 18,
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -754,11 +699,7 @@ class _AuthScreenState extends State<AuthScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Typicons.lock,
-              size: 14,
-              color: Colors.white.withOpacity(0.6),
-            ),
+            Icon(Typicons.lock, size: 14, color: Colors.white.withOpacity(0.6)),
             const SizedBox(width: 6),
             Text(
               'ارتباط شما امن است',
@@ -772,14 +713,9 @@ class _AuthScreenState extends State<AuthScreen>
         const SizedBox(height: 12),
         Text(
           '© 2025 TM Links',
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.4),
-            fontSize: 11,
-          ),
+          style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 11),
         ),
       ],
     );
   }
-
-
 }

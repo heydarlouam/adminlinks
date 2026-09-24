@@ -25,7 +25,6 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   bool _isLoading = false;
   List<Map<String, dynamic>> _categories = [];
-  bool _hasApiBucket = false;
 
   // 📊 تعداد آیتم‌ها در هر دسته
   Map<String, int> _itemCounts = {};
@@ -36,42 +35,12 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   void initState() {
     super.initState();
-    _checkApiBucketAndLoad();
-  }
-
-  Future<void> _checkApiBucketAndLoad() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final apiBucket = await AppwriteService.loadAndSaveApiBucket(
-        SharedPrefManager.userId,
-      );
-
-      if (apiBucket != null) {
-        if (!mounted) return;
-        setState(() {
-          _hasApiBucket = true;
-        });
-        await _loadData();
-      } else {
-        if (!mounted) return;
-        setState(() {
-          _hasApiBucket = false;
-          _isLoading = false;
-        });
-        _showErrorSnackbar(
-          'تنظیمات Arvan یافت نشد. لطفاً ابتدا در پروفایل تنظیم کنید.',
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      debugPrint('❌ Error checking api_bucket: $e');
-    }
+    _loadData();
   }
 
   Future<void> _loadData() async {
     try {
+      setState(() => _isLoading = true);
       final categories = await AppwriteService.getProfileCategories(
         profileId: SharedPrefManager.userId,
         type: 'menu',

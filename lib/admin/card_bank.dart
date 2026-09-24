@@ -98,18 +98,8 @@ class _CardsScreenState extends State<CardsScreen> {
     }
   }
 
-  bool get _isProfileOnly {
-    final types = SharedPrefManager.userPageType;
-    return types.length == 1 && types.contains('profile');
-  }
-
-  bool get _hasBasic => SharedPrefManager.userPageType.contains('basic');
-
-  bool get _canAddMoreCards {
-    if (_hasBasic) return true;
-    if (_isProfileOnly) return _bankCards.length < 1;
-    return true;
-  }
+  // 🛡 دسترسی به کارت‌های بانکی بر اساس page_type
+  bool get _canAccessCardNumber => SharedPrefManager.canAccessCardNumber;
 
   // ============================================================
   // 💳 انتخاب بانک
@@ -633,11 +623,9 @@ class _CardsScreenState extends State<CardsScreen> {
     required String nameFa,
     required String fullname,
   }) async {
-    if (!_canAddMoreCards) {
-      final message = _isProfileOnly
-          ? 'کاربران پروفایل فقط می‌توانند ۱ کارت بانکی داشته باشند'
-          : 'محدودیت کارت';
-      _showErrorSnackbar(message);
+    // 🛡 برای ثبت کارت بانکی نیاز به دسترسی cardnumber است
+    if (!_canAccessCardNumber) {
+      _showErrorSnackbar('برای ثبت کارت بانکی به دسترسی cardnumber نیاز دارید');
       return;
     }
 
@@ -794,43 +782,48 @@ class _CardsScreenState extends State<CardsScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _buildCardsBody(),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddBankCardBottomSheet,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
-        label: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFA000), Color(0xFFFF6F00)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFFA000).withOpacity(0.4),
-                blurRadius: 15,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Typicons.plus_outline, color: Colors.white, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'افزودن کارت',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+      floatingActionButton: _canAccessCardNumber
+          ? FloatingActionButton.extended(
+              onPressed: _showAddBankCardBottomSheet,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+              label: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFA000), Color(0xFFFF6F00)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFA000).withOpacity(0.4),
+                      blurRadius: 15,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Typicons.plus_outline, color: Colors.white, size: 20),
+                    SizedBox(width: 8),
+                    Text(
+                      'افزودن کارت',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : null,
     );
   }
 
@@ -843,7 +836,7 @@ class _CardsScreenState extends State<CardsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
-            if (_isProfileOnly) _buildLimitInfo(),
+            _buildAccessInfo(),
             const SizedBox(height: 40),
             _buildEmptyState(),
           ],
@@ -858,7 +851,7 @@ class _CardsScreenState extends State<CardsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         children: [
-          if (_isProfileOnly) _buildLimitInfo(),
+          _buildAccessInfo(),
           _buildStatsRow(),
           const SizedBox(height: 16),
           ..._bankCards.asMap().entries.map((entry) {
@@ -958,24 +951,23 @@ class _CardsScreenState extends State<CardsScreen> {
   }
 
   // ============================================================
-  // 📌 کارت محدودیت
+  // 📌 کارت سطح دسترسی
   // ============================================================
-  Widget _buildLimitInfo() {
-    final remaining = 1 - _bankCards.length;
-    final isLow = remaining <= 0;
+  Widget _buildAccessInfo() {
+    final granted = _canAccessCardNumber;
 
     return Container(
       padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: isLow
-              ? [Colors.red.shade50, Colors.red.shade100.withOpacity(0.5)]
-              : [Colors.amber.shade50, Colors.amber.shade100.withOpacity(0.5)],
+          colors: granted
+              ? [Colors.green.shade50, Colors.green.shade100.withOpacity(0.5)]
+              : [Colors.red.shade50, Colors.red.shade100.withOpacity(0.5)],
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isLow ? Colors.red.shade300 : Colors.amber.shade300,
+          color: granted ? Colors.green.shade300 : Colors.red.shade300,
           width: 1.5,
         ),
       ),
@@ -984,12 +976,12 @@ class _CardsScreenState extends State<CardsScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isLow ? Colors.red.shade100 : Colors.amber.shade100,
+              color: granted ? Colors.green.shade100 : Colors.red.shade100,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
-              isLow ? Icons.warning_amber_rounded : Icons.lock_outline,
-              color: isLow ? Colors.red.shade700 : Colors.amber.shade800,
+              granted ? Typicons.check_outline : Typicons.cancel,
+              color: granted ? Colors.green.shade700 : Colors.red.shade700,
               size: 20,
             ),
           ),
@@ -999,21 +991,27 @@ class _CardsScreenState extends State<CardsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isLow ? 'به محدودیت رسیدی' : 'محدودیت پروفایل',
+                  granted
+                      ? 'دسترسی ثبت کارت فعال است'
+                      : 'دسترسی ثبت کارت غیرفعال',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: isLow ? Colors.red.shade800 : Colors.amber.shade900,
+                    color: granted
+                        ? Colors.green.shade800
+                        : Colors.red.shade800,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isLow
-                      ? 'برای افزودن بیشتر، بیسیک را فعال کن'
-                      : 'کارت‌های باقی‌مانده: $remaining از ۱',
+                  granted
+                      ? 'می‌توانید کارت‌های بانکی خود را ثبت و ویرایش کنید'
+                      : 'برای ثبت کارت بانکی به دسترسی cardnumber نیاز دارید',
                   style: TextStyle(
                     fontSize: 11,
-                    color: isLow ? Colors.red.shade700 : Colors.amber.shade800,
+                    color: granted
+                        ? Colors.green.shade700
+                        : Colors.red.shade700,
                   ),
                 ),
               ],

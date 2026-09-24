@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../utils/date_utils.dart';
+import '../../utils/expiry_utils.dart' as expiry_utils;
 
 class SharedPrefManager {
   static SharedPreferences? _prefs;
@@ -45,6 +46,7 @@ class SharedPrefManager {
   static const String keyUserExpireDate = 'user_expire_date';
   static const String keyIsLoggedIn = 'is_logged_in';
   static const String keyDocumentId = 'document_id';
+  static const String keyApiKeyPanel = 'apikey_panel'; // 🆕 کلید پنل کاربر
 
   // کلیدهای Arvan
   static const String keyArvanAccessKey = 'arvan_access_key';
@@ -83,6 +85,7 @@ class SharedPrefManager {
     bool saveContact = false,
     bool viewPhoneNumber = false,
     String expireDate = '',
+    String createdAt = '',
   }) async {
     final prefs = instance;
     await prefs.setString(keyUserId, userId);
@@ -101,6 +104,7 @@ class SharedPrefManager {
     await prefs.setBool(keyUserSaveContact, saveContact);
     await prefs.setBool(keyUserViewPhoneNumber, viewPhoneNumber);
     await prefs.setString(keyUserExpireDate, expireDate);
+    await setUserCreatedAt(createdAt);
     await prefs.setString(keyDocumentId, documentId);
     await prefs.setBool(keyIsLoggedIn, true);
   }
@@ -138,6 +142,42 @@ class SharedPrefManager {
   static List<String> get userPageType =>
       instance.getStringList(keyUserPageType) ?? [];
 
+  // ============================================================
+  // 🛡 کنترل دسترسی بر اساس page_type
+  // ============================================================
+  /// آیا کاربر این نوع صفحه را دارد؟
+  static bool hasPageType(String type) => userPageType.contains(type);
+
+  /// دسترسی به بخش پروفایل
+  static bool get canAccessProfile => hasPageType('profile');
+
+  /// دسترسی به بخش منوها
+  static bool get canAccessMenu => hasPageType('menu');
+
+  /// دسترسی به بخش نمونه کارها
+  static bool get canAccessPortfolio => hasPageType('portfolio');
+
+  /// دسترسی به بخش ساعات کاری و نوبت‌دهی
+  static bool get canAccessReserve => hasPageType('reserve');
+
+  /// دسترسی به بخش بنرها
+  static bool get canAccessBanner => hasPageType('banner');
+
+  /// دسترسی به بخش مجوزها
+  static bool get canAccessLicense => hasPageType('license');
+
+  /// دسترسی به لینک‌های اختصاصی
+  static bool get canAccessDedicatedLink => hasPageType('dedicatedlink');
+
+  /// دسترسی به ثبت/ویرایش لینک‌ها
+  static bool get canAccessLink => hasPageType('link');
+
+  /// دسترسی به ثبت/ویرایش آدرس‌ها
+  static bool get canAccessAddress => hasPageType('address');
+
+  /// دسترسی به ثبت/ویرایش کارت‌های بانکی
+  static bool get canAccessCardNumber => hasPageType('cardnumber');
+
   static int get userVisit => instance.getInt(keyUserVisit) ?? 0;
 
   static bool get userChangeLogoColor =>
@@ -151,6 +191,11 @@ class SharedPrefManager {
 
   static String get userExpireDate =>
       instance.getString(keyUserExpireDate) ?? '';
+
+  static String get apiKeyPanel => instance.getString(keyApiKeyPanel) ?? '';
+
+  static Future<void> setApiKeyPanel(String value) async =>
+      await instance.setString(keyApiKeyPanel, value);
 
   static String get documentId => instance.getString(keyDocumentId) ?? '';
 
@@ -212,67 +257,73 @@ class SharedPrefManager {
     await prefs.remove(keyArvanProfileId);
     await prefs.remove(keyArvanApiKeyPanel); // 🆕 اضافه شد
   }
-}
 
-class ExpireDateHelper {
-  static DateTime? parseShamsiToGregorian(String shamsiDate) {
-    try {
-      if (shamsiDate.isEmpty) return null;
-      final parts = shamsiDate.split('-');
-      if (parts.length != 3) return null;
-      final year = int.parse(parts[0]);
-      final month = int.parse(parts[1]);
-      final day = int.parse(parts[2]);
-      final shamsi = Jalali(year, month, day);
-      final gregorian = shamsi.toDateTime();
-      return DateTime(
-        gregorian.year,
-        gregorian.month,
-        gregorian.day,
-        23,
-        59,
-        59,
-      );
-    } catch (e) {
-      return null;
+  // ============================================================
+  // ⏰ اعتبار حساب بر اساس julianDayNumber شمسی
+  // ============================================================
+  /// کلید ذخیرهٔ تاریخ ساخت پروفایل (برای محاسبهٔ درصد پیشرفت اعتبار).
+  static const String keyUserCreatedAt = 'user_created_at';
+
+  /// تاریخ ساخت پروفایل به‌صورت ISO (از ستون created_at پروفایل).
+  static DateTime? get userCreatedAt =>
+      parseDate(instance.getString(keyUserCreatedAt));
+
+  /// ذخیرهٔ تاریخ ساخت پروفایل.
+  static Future<void> setUserCreatedAt(String? iso) async {
+    if (iso == null || iso.isEmpty) {
+      await instance.remove(keyUserCreatedAt);
+      return;
     }
+    await instance.setString(keyUserCreatedAt, iso);
   }
 
-  static int getRemainingDays(String shamsiDate) {
-    final expireDate = parseShamsiToGregorian(shamsiDate);
-    if (expireDate == null) return -1;
-    final now = DateTime.now();
-    final difference = expireDate.difference(now);
-    return difference.inDays;
-  }
+  /// محاسبهٔ وضعیت اعتبار حساب با تقویم جلالی.
+  ///
+  /// از `julianDayNumber` استفاده می‌کند تا تفاضلِ روزهای تقویمیِ خالص
+  /// به‌دست آید (بدون ساعت/دقیقه):
+  /// - امروز = ۱۴۰۵/۰۶/۲۹ و انقضا = ۱۴۰۵/۰۶/۲۹ → ۰ روز (فقط امروز اعتبار دارد)
+  /// - انقضا = ۱۴۰۵/۰۶/۳۰ → ۱ روز
+  /// - انقضا = ۱۴۰۵/۰۶/۳۱ → ۲ روز
+  static expiry_utils.ExpiryStatus? computeExpiry() => expiry_utils
+      .computeExpiry(expireDate: userExpireDate, createdAt: userCreatedAt);
 
-  static String getExpireStatus(String shamsiDate) {
-    final days = getRemainingDays(shamsiDate);
-    if (shamsiDate.isEmpty) return '⚠️ تاریخ انقضا ثبت نشده';
-    if (days < 0) return '❌ منقضی شده (${days.abs()} روز گذشته)';
-    if (days == 0) return '⚠️ امروز منقضی می‌شود';
-    if (days <= 7) return '⚠️ ${days} روز تا انقضا (نزدیک به اتمام)';
-    if (days <= 30) return '🟡 ${days} روز تا انقضا';
-    return '✅ ${days} روز تا انقضا';
-  }
+  /// روزهای باقی‌مانده تا انقضا (در صورت نامعتبری null).
+  static int? get remainingDays => computeExpiry()?.daysLeft;
 
-  static Color getExpireColor(String shamsiDate) {
-    final days = getRemainingDays(shamsiDate);
-    if (shamsiDate.isEmpty) return Colors.grey;
+  /// آیا حساب کاربری منقضی شده است؟
+  static bool get isExpired => computeExpiry()?.expired ?? false;
+
+  /// درصد طی‌شده از زمان ساخت پروفایل تا انقضا (۰..۱).
+  static double get expiryProgress => computeExpiry()?.progress ?? 0;
+
+  /// رنگ وضعیت اعتبار: قرمز (منقضی) → نارنجی (≤۷ روز) → کهربایی (≤۳۰) → سبز.
+  static Color get expireColor {
+    final days = remainingDays;
+    if (days == null) return Colors.grey;
     if (days < 0) return Colors.red;
     if (days <= 7) return Colors.orange;
     if (days <= 30) return Colors.amber;
     return Colors.green;
   }
 
-  static String formatShamsiDate(String shamsiDate) {
-    if (shamsiDate.isEmpty) return 'ثبت نشده';
-    try {
-      final parts = shamsiDate.split('-');
-      if (parts.length != 3) return shamsiDate;
-      return '${parts[0]}/${parts[1]}/${parts[2]}';
-    } catch (e) {
-      return shamsiDate;
-    }
+  /// پیام متنیِ وضعیت اعتبار حساب.
+  static String get expireStatusText {
+    final days = remainingDays;
+    if (userExpireDate.isEmpty) return '⚠️ تاریخ انقضا ثبت نشده';
+    if (days == null) return '⚠️ تاریخ انقضا نامعتبر است';
+    if (days < 0) return '❌ منقضی شده (${days.abs()} روز گذشته)';
+    if (days == 0) return '⚠️ امروز منقضی می‌شود';
+    if (days <= 7) return '⚠️ $days روز تا انقضا (نزدیک به اتمام)';
+    if (days <= 30) return '🟡 $days روز تا انقضا';
+    return '✅ $days روز تا انقضا';
+  }
+
+  /// تاریخ شمسیِ انقضا را به‌صورت `۱۴۰۵/۰۶/۲۹` برمی‌گرداند.
+  static String get expireDateFormatted {
+    if (userExpireDate.isEmpty) return 'ثبت نشده';
+    final j = parseJalaliDate(userExpireDate);
+    if (j == null) return userExpireDate;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${j.year}/${two(j.month)}/${two(j.day)}';
   }
 }
