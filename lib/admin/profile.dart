@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:adminlinks/admin/auth_login.dart';
 import 'package:adminlinks/admin/drawer_menu.dart';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/service/uplouad_appwrite.dart';
@@ -274,6 +275,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     List<String>? selectedChips,
     bool isMultiSelectChip = false,
   }) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

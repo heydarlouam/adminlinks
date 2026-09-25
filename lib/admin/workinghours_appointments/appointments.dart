@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 
@@ -207,6 +208,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   // ✏️ ویرایش زمان نوبت
   // ============================================================
   void _showEditTimeDialog(Map<String, dynamic> appointment) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final TextEditingController startController = TextEditingController(
       text: appointment['appointment_time_start'] ?? '',
     );

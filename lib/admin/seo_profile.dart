@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:html' as html;
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
@@ -2425,6 +2426,9 @@ class _SeoProfileScreenState extends State<SeoProfileScreen> {
     int? maxLength,
     String? hintText,
   }) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

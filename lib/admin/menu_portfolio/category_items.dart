@@ -1,12 +1,12 @@
-
-
 import 'dart:async';
 
 import 'package:adminlinks/admin/app_bar.dart';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/global/multi_link_view.dart';
 import 'package:adminlinks/admin/global/multi_links.dart';
 
+import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/service/pick_file.dart';
 
@@ -17,9 +17,7 @@ import 'package:fluttericon/typicons_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
-
 
 class CategoryItemsScreen extends StatefulWidget {
   final String categoryId;
@@ -75,6 +73,9 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
   }
 
   void _showAddItemBottomSheet() {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final bool isMenu = widget.type == 'menu';
     final Color primaryColor = isMenu ? Colors.blue : Colors.purple;
 
@@ -147,22 +148,22 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
                       uploadFolder: widget.type,
                       onSave:
                           ({
-                        required String title,
-                        required String description,
-                        required String imageUrl,
-                        required String price,
-                        required String clickUrl,
-                        required bool isActive,
-                      }) async {
-                        await _createItem(
-                          title: title,
-                          description: description,
-                          imageUrl: imageUrl,
-                          price: price,
-                          clickUrl: clickUrl,
-                          isActive: isActive,
-                        );
-                      },
+                            required String title,
+                            required String description,
+                            required String imageUrl,
+                            required String price,
+                            required String clickUrl,
+                            required bool isActive,
+                          }) async {
+                            await _createItem(
+                              title: title,
+                              description: description,
+                              imageUrl: imageUrl,
+                              price: price,
+                              clickUrl: clickUrl,
+                              isActive: isActive,
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -175,6 +176,9 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
   }
 
   void _showEditItemBottomSheet(Map<String, dynamic> item) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final bool isMenu = widget.type == 'menu';
     final Color primaryColor = isMenu ? Colors.blue : Colors.purple;
 
@@ -245,23 +249,23 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
                       uploadFolder: widget.type,
                       onSave:
                           ({
-                        required String title,
-                        String? description,
-                        String? imageUrl,
-                        String? price,
-                        String? clickUrl,
-                        required bool isActive,
-                      }) async {
-                        await _updateItem(
-                          documentId: item['id'],
-                          title: title,
-                          description: description,
-                          imageUrl: imageUrl,
-                          price: price,
-                          clickUrl: clickUrl,
-                          isActive: isActive,
-                        );
-                      },
+                            required String title,
+                            String? description,
+                            String? imageUrl,
+                            String? price,
+                            String? clickUrl,
+                            required bool isActive,
+                          }) async {
+                            await _updateItem(
+                              documentId: item['id'],
+                              title: title,
+                              description: description,
+                              imageUrl: imageUrl,
+                              price: price,
+                              clickUrl: clickUrl,
+                              isActive: isActive,
+                            );
+                          },
                       onDelete: () async {
                         await _deleteItem(item['id']);
                       },
@@ -480,162 +484,162 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
           ? Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isMenu ? Typicons.menu : Typicons.briefcase,
-              size: 80,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'هیچ آیتمی در این دسته‌بندی وجود ندارد',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'روی دکمه + پایین صفحه کلیک کنید',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-            ),
-          ],
-        ),
-      )
-          : ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        itemBuilder: (context, index) {
-          final item = _items[index];
-          final isActive = item['is_active'] ?? false;
-          final hasImage =
-              item['image_url'] != null && item['image_url']!.isNotEmpty;
-          final hasDescription =
-              item['description'] != null &&
-                  item['description']!.isNotEmpty;
-          final hasPrice =
-              item['price'] != null && item['price']!.isNotEmpty;
-          final hasClickUrl =
-              item['click_url'] != null && item['click_url']!.isNotEmpty;
-
-          return Card(
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: isActive
-                  ? BorderSide(color: Colors.green.shade300, width: 2)
-                  : BorderSide(color: Colors.red.shade300, width: 2),
-            ),
-            child: ListTile(
-              leading: hasImage
-                  ? ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  item['image_url']!,
-                  height: 50,
-                  width: 50,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      height: 50,
-                      width: 50,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        isMenu ? Typicons.menu : Typicons.briefcase,
-                        color: Colors.grey,
-                      ),
-                    );
-                  },
-                ),
-              )
-                  : Container(
-                height: 50,
-                width: 50,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  isMenu ? Typicons.menu : Typicons.briefcase,
-                  color: Colors.grey,
-                ),
-              ),
-              title: Text(
-                item['title'] ?? 'بدون عنوان',
-                style: TextStyle(
-                  fontWeight: isActive
-                      ? FontWeight.bold
-                      : FontWeight.normal,
-                ),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (hasDescription)
-                    Text(
-                      item['description']!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  if (hasPrice)
-                    Text(
-                      '💰 ${item['price']}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  if (hasClickUrl)
-                    GestureDetector(
-                      onTap: () => _launchUrl(item['click_url']!),
-                      child: Text(
-                        '🔗 ${item['click_url']}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.blue,
-                          decoration: TextDecoration.underline,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                  Icon(
+                    isMenu ? Typicons.menu : Typicons.briefcase,
+                    size: 80,
+                    color: Colors.grey,
+                  ),
+                  const SizedBox(height: 16),
                   Text(
-                    isActive ? 'فعال ✅' : 'غیرفعال ❌',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isActive ? Colors.green : Colors.red,
-                    ),
+                    'هیچ آیتمی در این دسته‌بندی وجود ندارد',
+                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'روی دکمه + پایین صفحه کلیک کنید',
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
                   ),
                 ],
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasClickUrl)
-                    IconButton(
-                      icon: const Icon(Typicons.link, color: Colors.blue),
-                      onPressed: () => _launchUrl(item['click_url']!),
-                      tooltip: 'باز کردن لینک',
-                    ),
-                  IconButton(
-                    icon: const Icon(
-                      Typicons.pencil,
-                      color: Colors.orange,
-                    ),
-                    onPressed: () => _showEditItemBottomSheet(item),
-                    tooltip: 'ویرایش',
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                final isActive = item['is_active'] ?? false;
+                final hasImage =
+                    item['image_url'] != null && item['image_url']!.isNotEmpty;
+                final hasDescription =
+                    item['description'] != null &&
+                    item['description']!.isNotEmpty;
+                final hasPrice =
+                    item['price'] != null && item['price']!.isNotEmpty;
+                final hasClickUrl =
+                    item['click_url'] != null && item['click_url']!.isNotEmpty;
+
+                return Card(
+                  elevation: 2,
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: isActive
+                        ? BorderSide(color: Colors.green.shade300, width: 2)
+                        : BorderSide(color: Colors.red.shade300, width: 2),
                   ),
-                ],
-              ),
+                  child: ListTile(
+                    leading: hasImage
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              item['image_url']!,
+                              height: 50,
+                              width: 50,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  height: 50,
+                                  width: 50,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade200,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    isMenu ? Typicons.menu : Typicons.briefcase,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              },
+                            ),
+                          )
+                        : Container(
+                            height: 50,
+                            width: 50,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              isMenu ? Typicons.menu : Typicons.briefcase,
+                              color: Colors.grey,
+                            ),
+                          ),
+                    title: Text(
+                      item['title'] ?? 'بدون عنوان',
+                      style: TextStyle(
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (hasDescription)
+                          Text(
+                            item['description']!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        if (hasPrice)
+                          Text(
+                            '💰 ${item['price']}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.green,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        if (hasClickUrl)
+                          GestureDetector(
+                            onTap: () => _launchUrl(item['click_url']!),
+                            child: Text(
+                              '🔗 ${item['click_url']}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.blue,
+                                decoration: TextDecoration.underline,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        Text(
+                          isActive ? 'فعال ✅' : 'غیرفعال ❌',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isActive ? Colors.green : Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasClickUrl)
+                          IconButton(
+                            icon: const Icon(Typicons.link, color: Colors.blue),
+                            onPressed: () => _launchUrl(item['click_url']!),
+                            tooltip: 'باز کردن لینک',
+                          ),
+                        IconButton(
+                          icon: const Icon(
+                            Typicons.pencil,
+                            color: Colors.orange,
+                          ),
+                          onPressed: () => _showEditItemBottomSheet(item),
+                          tooltip: 'ویرایش',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddItemBottomSheet,
         backgroundColor: primaryColor,
@@ -645,18 +649,17 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
   }
 }
 
-
 class AddItemForm extends StatefulWidget {
   final bool isMenu;
   final Color primaryColor;
   final String uploadFolder;
   final Future<void> Function({
-  required String title,
-  required String description,
-  required String imageUrl,
-  required String price,
-  required String clickUrl,
-  required bool isActive,
+    required String title,
+    required String description,
+    required String imageUrl,
+    required String price,
+    required String clickUrl,
+    required bool isActive,
   })
   onSave;
 
@@ -728,7 +731,7 @@ class _AddItemFormState extends State<AddItemForm> {
       description: descriptionController.text.trim(),
       imageUrl: imageUrl,
       price: priceController.text.trim(),
-      clickUrl: linksJson,   // ← JSON String
+      clickUrl: linksJson, // ← JSON String
       isActive: isActive,
     );
   }
@@ -767,7 +770,7 @@ class _AddItemFormState extends State<AddItemForm> {
               ? imageUrlController.text
               : null,
           uploadFolder: widget.uploadFolder,
-          primaryColor: widget.primaryColor,   // 🆕
+          primaryColor: widget.primaryColor, // 🆕
           onImageUploaded: (url) =>
               setState(() => imageUrlController.text = url),
           onImageDeleted: () => setState(() => imageUrlController.clear()),
@@ -800,7 +803,6 @@ class _AddItemFormState extends State<AddItemForm> {
           onChanged: (newLinks) => _links = newLinks,
         ),
         const SizedBox(height: 12),
-
 
         SwitchListTile(
           title: const Text('فعال'),
@@ -841,12 +843,12 @@ class EditItemForm extends StatefulWidget {
   final Color primaryColor;
   final String uploadFolder;
   final Future<void> Function({
-  required String title,
-  String? description,
-  String? imageUrl,
-  String? price,
-  String? clickUrl,
-  required bool isActive,
+    required String title,
+    String? description,
+    String? imageUrl,
+    String? price,
+    String? clickUrl,
+    required bool isActive,
   })
   onSave;
   final Future<void> Function() onDelete;
@@ -910,10 +912,8 @@ class _EditItemFormState extends State<EditItemForm> {
     if (title.isEmpty &&
         description.isEmpty &&
         imageUrl.isEmpty &&
-        price.isEmpty
-
-        &&
-        _links.isEmpty)  {
+        price.isEmpty &&
+        _links.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('خطا: لطفاً حداقل یکی از فیلدها را پر کنید'),
@@ -938,7 +938,7 @@ class _EditItemFormState extends State<EditItemForm> {
       price: priceController.text.trim().isEmpty
           ? null
           : priceController.text.trim(),
-      clickUrl: linksJson,   // ← JSON String
+      clickUrl: linksJson, // ← JSON String
       isActive: isActive,
     );
   }
@@ -979,7 +979,7 @@ class _EditItemFormState extends State<EditItemForm> {
               ? imageUrlController.text
               : null,
           uploadFolder: widget.uploadFolder,
-          primaryColor: widget.primaryColor,   // 🆕
+          primaryColor: widget.primaryColor, // 🆕
           onImageUploaded: (url) =>
               setState(() => imageUrlController.text = url),
           onImageDeleted: () => setState(() => imageUrlController.clear()),

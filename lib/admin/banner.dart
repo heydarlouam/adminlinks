@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:adminlinks/admin/global/multi_link_view.dart';
 import 'package:adminlinks/admin/global/multi_links.dart';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
@@ -191,6 +192,9 @@ class _BannersScreenState extends State<BannersScreen> {
   // ➕ افزودن بنر
   // ============================================================
   void _showAddBannerSheet() {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     if (!_hasArvanConfig) {
       _showErrorSnackbar('ابتدا تنظیمات Arvan را در پروفایل وارد کنید');
       return;
@@ -277,6 +281,9 @@ class _BannersScreenState extends State<BannersScreen> {
   // ✏️ ویرایش بنر
   // ============================================================
   void _showEditBannerSheet(Map<String, dynamic> banner) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     WoltModalSheet.show<void>(
       context: context,
       modalTypeBuilder: (context) {

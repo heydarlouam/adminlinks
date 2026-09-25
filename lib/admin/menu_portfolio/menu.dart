@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:adminlinks/admin/menu_portfolio/category.dart';
 import 'package:adminlinks/admin/menu_portfolio/category_items.dart';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:flutter/foundation.dart';
@@ -114,6 +115,9 @@ class _MenuScreenState extends State<MenuScreen> {
   // ➕ افزودن دسته‌بندی
   // ============================================================
   void _showAddCategoryBottomSheet() {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     WoltModalSheet.show<void>(
       context: context,
       modalTypeBuilder: (context) {
@@ -219,6 +223,9 @@ class _MenuScreenState extends State<MenuScreen> {
   // ✏️ ویرایش دسته‌بندی
   // ============================================================
   void _showEditCategoryBottomSheet(Map<String, dynamic> category) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     WoltModalSheet.show<void>(
       context: context,
       modalTypeBuilder: (context) {

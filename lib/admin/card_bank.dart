@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 
@@ -371,6 +372,9 @@ class _CardsScreenState extends State<CardsScreen> {
   // 💳 ایجاد کارت جدید
   // ============================================================
   void _showCreateBankCardBottomSheet(Map<String, dynamic> bank) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final existingCount = _bankCards
         .where((card) => card['icon_url'] == bank['icon_url'])
         .length;
@@ -496,6 +500,9 @@ class _CardsScreenState extends State<CardsScreen> {
   // ✏️ ویرایش کارت
   // ============================================================
   void _showEditBankCardBottomSheet(Map<String, dynamic> card) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     WoltModalSheet.show<void>(
       context: context,
       modalTypeBuilder: (context) {

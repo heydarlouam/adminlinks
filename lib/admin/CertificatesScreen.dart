@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
@@ -141,6 +142,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // ➕ افزودن مجوز
   // ============================================================
   void _showAddCertificateSheet() {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     if (!_hasArvanConfig) {
       _showErrorSnackbar('ابتدا تنظیمات Arvan را در پروفایل وارد کنید');
       return;
@@ -230,6 +234,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // ✏️ ویرایش مجوز
   // ============================================================
   void _showEditCertificateSheet(Map<String, dynamic> cert) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     WoltModalSheet.show<void>(
       context: context,
       modalTypeBuilder: (context) {

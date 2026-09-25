@@ -1,6 +1,3 @@
-
-
-
 import 'dart:async';
 
 import 'dart:typed_data';
@@ -16,9 +13,6 @@ import 'package:heic_to_png_jpg/heic_to_png_jpg.dart';
 import 'package:fluttericon/typicons_icons.dart';
 
 import 'package:dio/dio.dart';
-
-
-
 
 class ImagePickerWithUpload extends StatefulWidget {
   final String? initialImageUrl;
@@ -72,7 +66,7 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
         'region': SharedPrefManager.arvanRegion,
         'endpoint': SharedPrefManager.arvanEndpoint,
         'serverUrl':
-        'https://pjoxrnfxmelbkvlrnrdt.supabase.co/functions/v1/Upload_Api',
+            'https://pjoxrnfxmelbkvlrnrdt.supabase.co/functions/v1/Upload_Api',
         'publicBaseUrl': SharedPrefManager.arvanPublicBaseUrl,
         'profileId': SharedPrefManager.arvanProfileId,
       };
@@ -444,9 +438,9 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
   // حذف عکس قدیمی
   // ============================================================
   Future<void> _deleteOldImage(
-      String imageUrl,
-      Map<String, String> config,
-      ) async {
+    String imageUrl,
+    Map<String, String> config,
+  ) async {
     print('🗑️ _deleteOldImage: $imageUrl');
     try {
       final uri = Uri.parse(imageUrl);
@@ -459,7 +453,6 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
           receiveTimeout: const Duration(seconds: 30),
         ),
       );
-
 
       await dio.delete(
         '${config['serverUrl']}/delete-file',
@@ -609,17 +602,17 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
             ),
             child: hasImage
                 ? ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                _currentImageUrl!,
-                width: widget.width,
-                height: widget.height,
-                fit: widget.fit ?? BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _buildPlaceholder();
-                },
-              ),
-            )
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      _currentImageUrl!,
+                      width: widget.width,
+                      height: widget.height,
+                      fit: widget.fit ?? BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return _buildPlaceholder();
+                      },
+                    ),
+                  )
                 : _buildPlaceholder(),
           ),
           if (_isUploading || _isDeleting)

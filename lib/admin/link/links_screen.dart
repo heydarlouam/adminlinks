@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:adminlinks/admin/link/address/address.dart';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
@@ -192,7 +193,10 @@ class _LinksScreenState extends State<LinksScreen> {
   // ➕ افزودن لینک جدید
   // ============================================================
   void _showAddLinkBottomSheet() {
-    // 🛡 برای ثبت هر نوع لینکی نیاز به دسترسی link است
+    // � اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
+    // �🛡 برای ثبت هر نوع لینکی نیاز به دسترسی link است
     if (!_canAccessLink) {
       _showErrorSnackbar('برای ثبت لینک جدید به دسترسی link نیاز دارید');
       return;
@@ -456,6 +460,9 @@ class _LinksScreenState extends State<LinksScreen> {
   // ➕ ایجاد لینک جدید
   // ============================================================
   void _showCreateLinkBottomSheet(Map<String, dynamic> category) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final categoryType = category['type'] as String? ?? 'custom';
 
     // 🛡 بررسی دسترسی بر اساس نوع لینک
@@ -614,6 +621,9 @@ class _LinksScreenState extends State<LinksScreen> {
   // ✏️ ویرایش لینک
   // ============================================================
   void _showEditLinkBottomSheet(Map<String, dynamic> link) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final linkType = link['type'] as String? ?? 'custom';
 
     // 🛡 بررسی دسترسی بر اساس نوع لینک

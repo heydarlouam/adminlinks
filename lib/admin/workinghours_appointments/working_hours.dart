@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 
@@ -766,6 +767,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
   // ✏️ ویرایش
   // ============================================================
   void _showEditBottomSheet(Map<String, dynamic> hour) {
+    // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
+
     final dayKey = hour['day_of_week']?.toString() ?? '1';
     final dayName = _days[dayKey] ?? '';
 
