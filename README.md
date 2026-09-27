@@ -77,6 +77,27 @@ lib/
     └── expiry_utils.dart       # محاسبه اعتبار
 ```
 
+## 🎨 برندینگ وب (آیکون و اسپلش)
+
+آیکون‌ها و صفحه اسپلش وب توسط دو پکیج dev تولید می‌شوند (کانفیگ در `pubspec.yaml`):
+
+```bash
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
+
+| پکیج | خروجی‌ها |
+| --- | --- |
+| `flutter_launcher_icons` | `web/favicon.png`، `web/icons/Icon-{192,512,maskable-192,maskable-512}.png` |
+| `flutter_native_splash` | `web/splash/img/*-{1x..4x}.png` + تزریق `<picture id="splash">` در `web/index.html` |
+
+تصاویر مبدأ (در `assets/image/`):
+
+- `link_tm_luncher.png` — آیکون (پس‌زمینه `#0f1115`)
+- `logo_bg_tm_light.png` — لوگوی اسپلش حالت روشن
+- `logo_bg_tm_dark.png` — لوگوی اسپلش حالت تاریک
+- `brandding.png` — برندینگ پایین اسپلش
+
 ## 🚀 اجرا
 
 ```bash
@@ -84,9 +105,42 @@ flutter pub get
 flutter run -d chrome
 ```
 
+> پروژه از `dart:html` (انتخاب فایل) استفاده می‌کند، بنابراین هنگام بیلد با Wasm هشدار می‌گیرد (بی‌ضرر است). بیلد وب با `--no-wasm-dry-run` انجام می‌شود.
+
 ## 🧪 تست
 
 ```bash
 flutter test test/expiry_utils_test.dart
 ```
+
+## ⚙️ CI/CD (GitHub Actions)
+
+ورک‌فلو `.github/workflows/deploy.yml` پروژه را روی شاخه `supabase` بیلد کرده و خروجی وب را در فضای ابری **Arvan Object Storage** مستقر می‌کند.
+
+**راه‌اندازی:** `Actions` → `Deploy Profile Web App` → `Run workflow` → این ورودی‌ها:
+
+| ورودی | توضیح |
+| --- | --- |
+| `payload` | JSON شامل کانفیگ استقرار (کلیدهای زیر) |
+| `supabase_url` | آدرس پروژه Supabase (نوشته می‌شود در `lib/main.dart`) |
+| `supabase_anon_key` | کلید publishable Supabase (نوشته می‌شود در `lib/main.dart`) |
+
+**کلیدهای `payload`:**
+
+| کلید | کاربرد |
+| --- | --- |
+| `access_key`، `secret_key` | اعتبار Arvan Object Storage (الزامی برای استقرار) |
+| `bucket_endpoint`، `bucket_name` | مقصد استقرار (الزامی برای استقرار) |
+| `launcher_icon` | URL آیکون برنامه → جایگزین `assets/image/link_tm_luncher.png` |
+| `splash_light` | URL لوگوی اسپلش روشن → جایگزین `assets/image/logo_bg_tm_light.png` |
+| `splash_dark` | URL لوگوی اسپلش تاریک → جایگزین `assets/image/logo_bg_tm_dark.png` |
+| `canonical_url` | URL کانونیکال (canonical link + og:url + JSON-LD) |
+| `seo_title` | `<title>` و `og:title` (پیش‌فرض: `display_name`) |
+| `display_name` | نام نمایشی (manifest + JSON-LD + `og:type=profile`) |
+
+> **رفتار در صورت نبود لینک تصویر:** اگر `launcher_icon`/`splash_light`/`splash_dark` خالی یا `null` باشند، فایل ثابت داخل ریپو نگه داشته می‌شود و بیلد متوقف نمی‌شود. اگر URL ارسال شود اما دانلود شکست بخورد، باز هم فایل ثابت نگه داشته می‌شود.
+
+**مراحل ورک‌فلو:** checkout → اعتبارسنجی شاخه → پارس payload → نصب Flutter → `pub get` → دانلود تصاویر (با fallback) → تولید آیکون و اسپلش → تزریق Supabase در `lib/main.dart` → `flutter build web --release --no-wasm-dry-run` → تولید SEO/manifest → اعتبارسنجی بیلد → نصب rclone → پاکسازی + آپلود + `rclone check --one-way` به Arvan.
+
+> **نکته Arvan:** سرویس Arvan گاهی خطای 504 موقت برمی‌گرداند، بنابراین `rclone copy` با `--retries 5 --low-level-retries 20` اجرا می‌شود و در پایان `rclone check --one-way` تأیید می‌کند که همه فایل‌ها آپلود شده‌اند. اگر فایلی جا بیفتد، ورک‌فلو fail می‌شود تا استقرار ناقص به‌عنوان موفق گزارش نشود.
 

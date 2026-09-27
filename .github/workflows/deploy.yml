@@ -1,0 +1,656 @@
+name: Deploy Profile Web App
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: "Profile deployment payload JSON"
+        required: true
+        type: string
+      supabase_url:
+        description: "Supabase project URL (e.g. https://xxxx.supabase.co)"
+        required: true
+        type: string
+      supabase_anon_key:
+        description: "Supabase publishable anon key"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      FLUTTER_VERSION: stable
+
+    steps:
+
+      # =========================================================
+      # 1. Checkout
+      # =========================================================
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: supabase
+
+      # =========================================================
+      # 1.5 Enforce branch (workflow_dispatch has no "branches" filter;
+      #     the branch is chosen via "ref" in the dispatch request)
+      # =========================================================
+      - name: Verify branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Running on branch: $GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_NAME" != "supabase" ]; then
+            echo "❌ This workflow must run on branch 'supabase', got '$GITHUB_REF_NAME'."
+            echo "   Dispatch with \"ref\": \"supabase\" in the request body."
+            exit 1
+          fi
+          echo "✅ Running on branch: $GITHUB_REF_NAME"
+
+      # =========================================================
+      # 2. Parse deployment payload
+      # =========================================================
+      - name: Parse deployment payload
+        id: payload
+        env:
+          PAYLOAD_JSON: ${{ inputs.payload }}
+          SUPABASE_URL_INPUT: ${{ inputs.supabase_url }}
+          SUPABASE_ANON_KEY_INPUT: ${{ inputs.supabase_anon_key }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 <<'PYEOF'
+          import os
+          import json
+
+          raw = os.environ.get("PAYLOAD_JSON", "").strip()
+
+          if not raw:
+              raise SystemExit("PAYLOAD_JSON is empty")
+
+          try:
+              payload = json.loads(raw)
+          except json.JSONDecodeError as e:
+              raise SystemExit(f"Invalid PAYLOAD_JSON: {e}")
+
+          def output(name, value):
+              value = "" if value is None else str(value)
+              value = value.replace("\r", " ").replace("\n", " ")
+
+              with open(
+                  os.environ["GITHUB_OUTPUT"],
+                  "a",
+                  encoding="utf-8"
+              ) as f:
+                  f.write(f"{name}={value}\n")
+
+          # =====================================================
+          # Profile / SEO (فقط فیلدهای مورد نیاز این پروژه)
+          # =====================================================
+
+          output("display_name", payload.get("display_name", ""))
+          output("seo_title", payload.get("seo_title", ""))
+          output("canonical_url", payload.get("canonical_url", ""))
+          output("theme_color", payload.get("theme_color", "#0f1115"))
+          output("background_color", payload.get("background_color", "#0f1115"))
+          output("orientation", payload.get("orientation", "portrait"))
+          output("display", payload.get("display", "standalone"))
+
+          # =====================================================
+          # Images
+          # =====================================================
+
+          output("launcher_icon", payload.get("launcher_icon", ""))
+          output("splash_light", payload.get("splash_light", ""))
+          output("splash_dark", payload.get("splash_dark", ""))
+
+          # =====================================================
+          # Object Storage (Arvan)
+          # =====================================================
+
+          output("access_key", payload.get("access_key", ""))
+          output("secret_key", payload.get("secret_key", ""))
+          output("bucket_endpoint", payload.get("bucket_endpoint", ""))
+          output("bucket_name", payload.get("bucket_name", ""))
+
+          # =====================================================
+          # Supabase
+          # =====================================================
+
+          supabase_url = os.environ.get("SUPABASE_URL_INPUT", "").strip()
+          if not supabase_url:
+              supabase_url = payload.get("supabase_url", "") or payload.get("SUPABASE_URL", "")
+
+          supabase_anon = os.environ.get("SUPABASE_ANON_KEY_INPUT", "").strip()
+          if not supabase_anon:
+              supabase_anon = payload.get("supabase_anon_key", "") or payload.get("SUPABASE_ANON_KEY", "")
+
+          output("supabase_url", supabase_url)
+          output("supabase_anon_key", supabase_anon)
+
+          # =====================================================
+          # Security: Never print secret values.
+          # =====================================================
+
+          print("Payload parsed successfully.")
+          print("Display name:", payload.get("display_name", ""))
+          print("SEO title:", payload.get("seo_title", ""))
+          print("Canonical URL:", payload.get("canonical_url", ""))
+          print("Launcher icon received:", bool(payload.get("launcher_icon")))
+          print("Splash light received:", bool(payload.get("splash_light")))
+          print("Splash dark received:", bool(payload.get("splash_dark")))
+          print("Access key received:", bool(payload.get("access_key")))
+          print("Secret key received:", bool(payload.get("secret_key")))
+          print("Bucket endpoint received:", bool(payload.get("bucket_endpoint")))
+          print("Bucket name received:", bool(payload.get("bucket_name")))
+          print("Supabase URL override received:", bool(supabase_url))
+          print("Supabase anon key override received:", bool(supabase_anon))
+
+          PYEOF
+
+      # =========================================================
+      # 3. Setup Flutter
+      # =========================================================
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # =========================================================
+      # 4. Flutter dependencies
+      # =========================================================
+      - name: Flutter Pub Get
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+
+      # =========================================================
+      # 5. Download images with SSL fix
+      # =========================================================
+      - name: Prepare assets
+        env:
+          LAUNCHER_ICON: ${{ steps.payload.outputs.launcher_icon }}
+          SPLASH_LIGHT: ${{ steps.payload.outputs.splash_light }}
+          SPLASH_DARK: ${{ steps.payload.outputs.splash_dark }}
+
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          echo "========================================"
+          echo "🔍 DEBUG: Received URLs"
+          echo "========================================"
+          echo "LAUNCHER_ICON = $LAUNCHER_ICON"
+          echo "SPLASH_LIGHT  = $SPLASH_LIGHT"
+          echo "SPLASH_DARK   = $SPLASH_DARK"
+          echo "========================================"
+
+          mkdir -p assets/image
+
+          # فقط در صورتی که حداقل یک URL تصویر ارسال شده باشد، نیازمندی‌های SSL را آماده می‌کنیم
+          if [ -n "$LAUNCHER_ICON" ] || [ -n "$SPLASH_LIGHT" ] || [ -n "$SPLASH_DARK" ]; then
+            echo "🔄 Fixing SSL certificates..."
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ca-certificates wget
+            sudo update-ca-certificates
+          else
+            echo "⏭️  هیچ URL تصویری ارسال نشده — از فایل‌های ثابت داخل ریپو استفاده می‌شود."
+          fi
+
+          # دانلود با fallback:
+          #   - اگر URL خالی/null بود → فایل ثابت داخل ریپو نگه داشته می‌شود (بیلد کرش نمی‌کند)
+          #   - ابتدا در یک فایل موقت دانلود می‌شود تا فایل معتبر موجود هرگز خراب نشود
+          download_with_fallback() {
+            local url="$1"
+            local output="$2"
+
+            # حالت ۱: URL خالی یا null → از فایل ثابت داخل ریپو استفاده کن
+            if [ -z "$url" ] || [ "$url" = "null" ]; then
+              echo "⏭️  URL برای \"$(basename "$output")\" ارسال نشده — فایل ثابت نگه داشته می‌شود."
+              if [ -f "$output" ]; then
+                echo "   ✅ استفاده از فایل موجود در ریپو: $output"
+              else
+                echo "   ⚠️  WARNING: $output در ریپو وجود ندارد!"
+              fi
+              return 0
+            fi
+
+            echo "📥 Downloading: $(basename "$output") FROM: $url"
+
+            local tmp_file
+            tmp_file="$(mktemp)"
+
+            if curl --fail --silent --show-error --location \
+              --cacert /etc/ssl/certs/ca-certificates.crt \
+              "$url" -o "$tmp_file" 2>/dev/null; then
+              echo "✅ Downloaded with curl"
+              mv "$tmp_file" "$output"
+              return 0
+            fi
+
+            echo "⚠️ Curl failed, trying wget..."
+            if wget --no-check-certificate -q -O "$tmp_file" "$url"; then
+              echo "✅ Downloaded with wget"
+              mv "$tmp_file" "$output"
+              return 0
+            fi
+
+            echo "❌ Failed to download: $(basename "$output")"
+            echo "   ⚠️  فایل ثابت داخل ریپو نگه داشته می‌شود تا بیلد متوقف نشود."
+            rm -f "$tmp_file"
+            return 0
+          }
+
+          download_with_fallback "$LAUNCHER_ICON" "assets/image/link_tm_luncher.png"
+          download_with_fallback "$SPLASH_LIGHT" "assets/image/logo_bg_tm_light.png"
+          download_with_fallback "$SPLASH_DARK" "assets/image/logo_bg_tm_dark.png"
+
+          echo "========================================"
+          echo "🔍 DEBUG: Downloaded file info"
+          echo "========================================"
+          file assets/image/*.png 2>/dev/null || true
+          sha256sum assets/image/*.png 2>/dev/null || true
+          ls -la assets/image/*.png 2>/dev/null || true
+
+      # =========================================================
+      # 6. Generate launcher icons
+      # =========================================================
+      - name: Generate launcher icons
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart run flutter_launcher_icons
+
+      # =========================================================
+      # 6.5 Generate splash screen
+      # =========================================================
+      - name: Generate splash screen
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "🔄 Generating splash screen for Web..."
+
+          if [ ! -f "assets/image/logo_bg_tm_light.png" ]; then
+            echo "❌ ERROR: splash_light image not found!"
+            exit 1
+          fi
+
+          if [ ! -f "assets/image/logo_bg_tm_dark.png" ]; then
+            echo "❌ ERROR: splash_dark image not found!"
+            exit 1
+          fi
+
+          dart run flutter_native_splash:create
+
+          echo "✅ Splash screen generated successfully."
+
+      # =========================================================
+      # 7. Inject Supabase configuration into lib/main.dart
+      # =========================================================
+      - name: Inject Supabase config
+        env:
+          SUPABASE_URL: ${{ steps.payload.outputs.supabase_url }}
+          SUPABASE_ANON_KEY: ${{ steps.payload.outputs.supabase_anon_key }}
+
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          python3 <<'PYEOF'
+          import os
+          import re
+
+          PATH = "lib/main.dart"
+
+          url = os.environ.get("SUPABASE_URL", "").strip()
+          anon = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+
+          with open(PATH, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          if not url and not anon:
+              print("ℹ️  No Supabase override provided — keeping existing values in lib/main.dart")
+              raise SystemExit(0)
+
+          def inject(text, key, value):
+              if "'" in value:
+                  raise SystemExit(
+                      f"❌ Refusing to inject {key}: value contains a single quote "
+                      f"(would break lib/main.dart syntax)"
+                  )
+
+              pattern = re.compile(
+                  r"(Supabase\.initialize\([^)]*?" + key + r"\s*:\s*)'[^']*'",
+                  re.DOTALL
+              )
+              new_text, count = pattern.subn(lambda m: m.group(1) + "'" + value + "'", text)
+              if count == 0:
+                  raise SystemExit(
+                      f"❌ Could not find `Supabase.initialize(... {key}: '...')` in {PATH}"
+                  )
+              print(f"✅ Replaced {key} ({count} occurrence(s))")
+              return new_text
+
+          if url:
+              print(f"   url      = {url}")
+              content = inject(content, "url", url)
+
+          if anon:
+              print("   anonKey  = ***(masked)")
+              content = inject(content, "anonKey", anon)
+
+          with open(PATH, "w", encoding="utf-8") as f:
+              f.write(content)
+
+          print("✅ Supabase configuration injected into lib/main.dart")
+          PYEOF
+
+      # =========================================================
+      # 8. Build Flutter Web
+      # =========================================================
+      - name: Build Flutter Web
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build web \
+            --release \
+            --no-wasm-dry-run
+
+      # =========================================================
+      # 9. Generate SEO + Manifest
+      # =========================================================
+      - name: Generate SEO files
+        env:
+          DISPLAY_NAME: ${{ steps.payload.outputs.display_name }}
+          SEO_TITLE: ${{ steps.payload.outputs.seo_title }}
+          CANONICAL_URL: ${{ steps.payload.outputs.canonical_url }}
+          THEME_COLOR: ${{ steps.payload.outputs.theme_color }}
+          BACKGROUND_COLOR: ${{ steps.payload.outputs.background_color }}
+          ORIENTATION: ${{ steps.payload.outputs.orientation }}
+          DISPLAY: ${{ steps.payload.outputs.display }}
+
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          python3 <<'PYEOF'
+          import os
+          import json
+          import html
+          import re
+
+          BUILD_DIR = "build/web"
+          INDEX = os.path.join(BUILD_DIR, "index.html")
+
+          def env(name, default=""):
+              return os.environ.get(name, default).strip()
+
+          def esc(value):
+              return html.escape(str(value or ""), quote=True)
+
+          display_name = env("DISPLAY_NAME")
+          seo_title = env("SEO_TITLE") or display_name
+          canonical = env("CANONICAL_URL")
+          theme_color = env("THEME_COLOR", "#0f1115")
+          background_color = env("BACKGROUND_COLOR", "#0f1115")
+          orientation = env("ORIENTATION", "portrait")
+          display = env("DISPLAY", "standalone")
+
+          if canonical and not canonical.startswith(("http://", "https://")):
+              canonical = "https://" + canonical
+
+          with open(INDEX, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          patterns = [
+              r'<title>.*?</title>',
+              r'<meta\s+name=["\']description["\'][^>]*>',
+              r'<meta\s+name=["\']author["\'][^>]*>',
+              r'<meta\s+name=["\']robots["\'][^>]*>',
+              r'<meta\s+name=["\']theme-color["\'][^>]*>',
+              r'<meta\s+property=["\']og:[^"\']+["\'][^>]*>',
+              r'<meta\s+name=["\']twitter:[^"\']+["\'][^>]*>',
+              r'<link\s+rel=["\']canonical["\'][^>]*>',
+              r'<link\s+rel=["\']manifest["\'][^>]*>',
+              r'<script\s+type=["\']application/ld\+json["\']>.*?</script>'
+          ]
+
+          for pattern in patterns:
+              content = re.sub(pattern, "", content, flags=re.IGNORECASE | re.DOTALL)
+
+          jsonld = {
+              "@context": "https://schema.org",
+              "@type": "Person",
+          }
+
+          if display_name:
+              jsonld["name"] = display_name
+
+          if canonical:
+              jsonld["url"] = canonical
+
+          tags = []
+          tags.append(f"<title>{esc(seo_title)}</title>")
+          tags.append('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">')
+          tags.append(f'<meta name="theme-color" content="{esc(theme_color)}">')
+          tags.append('<link rel="manifest" href="manifest.json">')
+
+          if canonical:
+              tags.append(f'<link rel="canonical" href="{esc(canonical)}">')
+
+          if seo_title:
+              tags.append(f'<meta property="og:title" content="{esc(seo_title)}">')
+
+          if canonical:
+              tags.append(f'<meta property="og:url" content="{esc(canonical)}">')
+
+          tags.append('<meta property="og:type" content="profile">')
+          tags.append('<meta property="og:locale" content="fa_IR">')
+
+          if display_name:
+              tags.append(f'<meta name="author" content="{esc(display_name)}">')
+
+          tags.append('<script type="application/ld+json">\n' +
+                      json.dumps(jsonld, ensure_ascii=False, indent=2) +
+                      '\n</script>')
+
+          content = content.replace("</head>", "\n".join(tags) + "\n</head>", 1)
+
+          with open(INDEX, "w", encoding="utf-8") as f:
+              f.write(content)
+
+          manifest = {
+              "name": display_name or "Profile",
+              "short_name": (display_name or "Profile")[:15],
+              "start_url": "/",
+              "scope": "/",
+              "display": display,
+              "orientation": orientation,
+              "background_color": background_color,
+              "theme_color": theme_color,
+              "lang": "fa-IR",
+              "dir": "rtl",
+              "icons": [
+                  {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
+                  {"src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+                  {"src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+              ]
+          }
+
+          with open(os.path.join(BUILD_DIR, "manifest.json"), "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+          print("SEO BUILD COMPLETE")
+          print("Display name:", display_name)
+          print("Title:", seo_title)
+          print("Canonical:", canonical)
+          print("Theme:", theme_color)
+          print("Background:", background_color)
+          print("Orientation:", orientation)
+          print("Display:", display)
+
+          PYEOF
+
+      # =========================================================
+      # 10. Validate build
+      # =========================================================
+      - name: Validate build
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          test -f build/web/index.html
+          test -f build/web/flutter_bootstrap.js
+          test -f build/web/manifest.json
+          test -f build/web/icons/Icon-192.png
+          test -f build/web/icons/Icon-512.png
+
+          echo "BUILD VALIDATION PASSED"
+          du -sh build/web
+          find build/web -maxdepth 2 -type f | sort | head -100
+
+      # =========================================================
+      # 11. Install rclone
+      # =========================================================
+      - name: Install rclone
+        shell: bash
+
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://rclone.org/install.sh | sudo bash
+          rclone version
+
+      # =========================================================
+      # 12. Deploy to Arvan Object Storage
+      # =========================================================
+      - name: Deploy to object storage
+        env:
+          RCLONE_ACCESS_KEY: ${{ steps.payload.outputs.access_key }}
+          RCLONE_SECRET_KEY: ${{ steps.payload.outputs.secret_key }}
+          BUCKET_ENDPOINT: ${{ steps.payload.outputs.bucket_endpoint }}
+          BUCKET_NAME: ${{ steps.payload.outputs.bucket_name }}
+
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          if [ -z "$RCLONE_ACCESS_KEY" ]; then
+            echo "ERROR: access_key is missing from payload."
+            exit 1
+          fi
+
+          if [ -z "$RCLONE_SECRET_KEY" ]; then
+            echo "ERROR: secret_key is missing from payload."
+            exit 1
+          fi
+
+          if [ -z "$BUCKET_ENDPOINT" ]; then
+            echo "ERROR: bucket_endpoint is empty."
+            exit 1
+          fi
+
+          if [ -z "$BUCKET_NAME" ]; then
+            echo "ERROR: bucket_name is empty."
+            exit 1
+          fi
+
+          CLEAN_ENDPOINT="$BUCKET_ENDPOINT"
+          CLEAN_ENDPOINT="${CLEAN_ENDPOINT#https://}"
+          CLEAN_ENDPOINT="${CLEAN_ENDPOINT#http://}"
+          CLEAN_ENDPOINT="${CLEAN_ENDPOINT%/}"
+
+          echo "Original endpoint: $BUCKET_ENDPOINT"
+          echo "Cleaned endpoint: $CLEAN_ENDPOINT"
+
+          cat > /tmp/rclone.conf <<EOF
+          [arvan]
+          type = s3
+          provider = Other
+          access_key_id = ${RCLONE_ACCESS_KEY}
+          secret_access_key = ${RCLONE_SECRET_KEY}
+          endpoint = https://${CLEAN_ENDPOINT}
+          acl = public-read
+          EOF
+
+          chmod 600 /tmp/rclone.conf
+          export RCLONE_CONFIG=/tmp/rclone.conf
+
+          echo "✅ Credentials received successfully."
+          echo "📦 Bucket endpoint: https://${CLEAN_ENDPOINT}"
+          echo "📦 Bucket name: ${BUCKET_NAME}"
+
+          echo "🗑️ Deleting all files from bucket: ${BUCKET_NAME}..."
+          rclone delete "arvan:${BUCKET_NAME}" --verbose
+
+          echo "✅ All files deleted successfully."
+
+          echo "📤 Uploading Flutter Web build (FULL DEPLOY)..."
+
+          # Arvan گاهی خطای 504 موقت برمی‌گرداند و به‌جای XML استاندارد S3 یک
+          # صفحه HTML خطا می‌فرستد که rclone نمی‌تواند آن را parse کند
+          # ("XML syntax error ... element <link> closed by </head>").
+          # به همین دلیل تعداد retryها افزایش می‌یابد تا فایل در نهایت آپلود شود.
+          rclone copy \
+            build/web \
+            "arvan:${BUCKET_NAME}" \
+            --checksum \
+            --fast-list \
+            --transfers 8 \
+            --checkers 8 \
+            --retries 5 \
+            --retries-sleep 10s \
+            --low-level-retries 20 \
+            --verbose
+
+          echo "========================================"
+          echo "🔍 Verifying upload..."
+          echo "========================================"
+          # بررسی یک‌طرفه: هر فایلی که در build/web وجود دارد باید در bucket هم
+          # باشد و محتوای آن یکسان باشد. اگر فایلی جا بیفتد (مثلاً به دلیل خطای
+          # 504 موقت Arvan) ورک‌فلو fail می‌شود تا استقرار ناقص به‌عنوان موفق
+          # گزارش نشود و کاربر مجدداً اجرا کند.
+          if ! rclone check \
+            build/web \
+            "arvan:${BUCKET_NAME}" \
+            --one-way \
+            --checksum; then
+            echo "❌ ERROR: تأیید آپلود ناموفق بود — برخی فایل‌ها در bucket نیستند یا متفاوت‌اند."
+            echo "   ⚠️  استقرار ناقص است. این ورک‌فلو را دوباره اجرا کنید تا دوباره مستقر شود."
+            exit 1
+          fi
+
+          echo "✅ همه فایل‌ها در bucket تأیید شدند."
+
+          echo "========================================"
+          echo "🚀 DEPLOYMENT SUCCESSFUL"
+          echo "========================================"
+          echo "📦 Bucket: ${BUCKET_NAME}"
+          echo "📦 Type: FULL DEPLOY (clean install)"
+          echo "========================================"
+
+      # =========================================================
+      # 13. Final summary
+      # =========================================================
+      - name: Deployment summary
+        shell: bash
+
+        run: |
+          echo "🚀 Deployment completed successfully."
+          echo "Display name: ${{ steps.payload.outputs.display_name }}"
+          echo "Canonical URL: ${{ steps.payload.outputs.canonical_url }}"
+          echo "Flutter Web: build/web"
