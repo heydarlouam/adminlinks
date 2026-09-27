@@ -9,7 +9,6 @@ import 'package:adminlinks/admin/link/links_screen.dart';
 import 'package:adminlinks/admin/menu_portfolio/Portfolio.dart';
 import 'package:adminlinks/admin/menu_portfolio/menu.dart';
 import 'package:adminlinks/admin/profile.dart';
-import 'package:adminlinks/admin/seo_profile.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 import 'package:adminlinks/admin/workinghours_appointments/appointments.dart';
@@ -163,14 +162,6 @@ class _MainScreenState extends State<MainScreen> {
       });
     }
 
-    items.add({
-      'key': 'seo',
-      'icon': Typicons.flow_parallel,
-      'label': 'سئو پروفایل',
-      'subtitle': 'بهینه‌سازی جستجو',
-      'color': const Color(0xFF3F51B5),
-    });
-
     return items;
   }
 
@@ -208,8 +199,6 @@ class _MainScreenState extends State<MainScreen> {
         return BannersScreen(onMenuPressed: openDrawer);
       case 'certificates':
         return CertificatesScreen(onMenuPressed: openDrawer);
-      case 'seo':
-        return SeoProfileScreen(onMenuPressed: openDrawer);
       default:
         return DashboardScreen(onMenuPressed: openDrawer);
     }

@@ -51,20 +51,49 @@ dependencies:
   supabase_flutter: ^2.17.2
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
+  google_sign_in: ^6.2.1
+  googleapis: ^13.0.0
+  flutter_native_splash: ^2.4.7
 
+  
 dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
 
-  # The "flutter_lints" package below contains a set of recommended lints to
-  # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
-  flutter_lints: ^6.0.0
+flutter_native_splash:
+  web: true
+  android: false
+  ios: false
 
-# For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
+  color_web: "#f4f6fb"      # ← برای تم روشن در وب
+  color_dark_web: "#1f2327" # ← برای تم تاریک در وب
+  image_web: "assets/image/logo_bg_tm_light.png"  # لوگوی مشکی/رنگی
+  image_dark_web: "assets/image/logo_bg_tm_dark.png"  # لوگوی سفید
+
+  # برندینگ یکسان برای هر دو تم
+  branding_web: "assets/image/brandding.png"
+  branding_dark_web: "assets/image/brandding.png"  # همین فایل
+
+  branding_mode: bottom
+  branding_bottom_padding: 30
+
+  web_image_mode: center
+
+flutter_launcher_icons:
+
+  # مسیر درست - توجه به "image" نه "images"
+  image_path: "assets/image/link_tm_luncher.png"
+
+  web:
+    generate: true
+    image_path: "assets/image/link_tm_luncher.png"
+    background_color: "#0f1115"
+    theme_color: "#0f1115"
+    favicon:
+      generate: true
+      image_path: "assets/image/link_tm_luncher.png"
+      background_color: "#0f1115"
 
 # The following section is specific to Flutter packages.
 flutter:
