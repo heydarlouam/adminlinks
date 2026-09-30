@@ -235,6 +235,114 @@ class AppwriteService {
   }
 
   // ============================================================
+  // 📝 ثبت‌نام کاربر جدید (از طریق Edge Function)
+  // ============================================================
+  /// آدرس پروژه Supabase از همان کانفیگ `main.dart` خوانده می‌شود
+  /// (نیازی به SharedPrefManager نیست چون هنوز وارد نشده‌ایم).
+  ///
+  /// پاسخ موفق (HTTP 201):
+  /// ```
+  /// {
+  ///   "success": true,
+  ///   "user_id": "uuid",
+  ///   "email": "user@example.com",
+  ///   "path_url": "username",
+  ///   "message": "ثبت‌نام با موفقیت انجام شد...",
+  ///   "email_confirmed": false
+  /// }
+  /// ```
+  ///
+  /// پاسخ خطا:
+  /// ```
+  /// { "success": false, "error": "پیام خطا" }
+  /// ```
+  static Future<Map<String, dynamic>> registerUser({
+    required String email,
+    required String password,
+    required String apikeyPanel,
+    required String pathUrl,
+  }) async {
+    print('📝 registerUser: invoking "register-user"');
+    print('   📧 email: $email');
+    print('   👤 path_url: $pathUrl');
+
+    try {
+      final response = await _client.functions.invoke(
+        'register-user',
+        body: <String, String>{
+          'email': email,
+          'password': password,
+          'apikey_panel': apikeyPanel,
+          'path_url': pathUrl,
+        },
+      );
+
+      // 📦 بدنهٔ پاسخ (هم در موفقیت و هم در خطا JSON است)
+      final Map<String, dynamic> body = _parseFunctionBody(
+        response.data,
+        response.status,
+      );
+      if (body.isEmpty) {
+        return {
+          'success': false,
+          'error': 'پاسخ سرور نامعتبر است (کد ${response.status})',
+        };
+      }
+
+      // ✅ ثبت‌نام موفق
+      if (response.status == 201) {
+        print('✅ registerUser: success');
+        return body;
+      }
+
+      // ❌ خطای سرور (کدهای 400/409/500 ...)
+      return _errorFromBody(body, response.status);
+    } on FunctionException catch (e) {
+      // 🚨 خود Supabase هنگام کدهای غیر 2xx این استثنا را پرتاب می‌کند
+      print('❌ registerUser FunctionException: ${e.status} - ${e.details}');
+
+      final Map<String, dynamic> body = _parseFunctionBody(e.details, e.status);
+      return _errorFromBody(body, e.status);
+    } catch (e, stackTrace) {
+      print('❌ registerUser ERROR: $e');
+      print('❌ STACK TRACE: $stackTrace');
+      return {
+        'success': false,
+        'error': 'خطا در ارتباط با سرور. اینترنت خود را بررسی کنید.',
+      };
+    }
+  }
+
+  /// تبدیل بدنهٔ پاسخ به Map (در صورت نامعتبر بودن Map خالی برمی‌گرداند)
+  static Map<String, dynamic> _parseFunctionBody(dynamic data, int status) {
+    if (data is Map<String, dynamic>) return data;
+
+    if (data is String) {
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (e) {
+        print('❌ registerUser: body is not JSON ($status)');
+      }
+    }
+
+    return <String, dynamic>{};
+  }
+
+  /// استخراج پیام خطای فارسی از بدنهٔ پاسخ
+  static Map<String, dynamic> _errorFromBody(
+    Map<String, dynamic> body,
+    int status,
+  ) {
+    final errorMsg = (body['error']?.toString().isNotEmpty ?? false)
+        ? body['error'].toString()
+        : 'خطا در ثبت‌نام (کد $status)';
+
+    print('❌ registerUser: $errorMsg');
+    return {'success': false, 'error': errorMsg};
+  }
+
+  // ============================================================
   //  دریافت اطلاعات پنل کاربر (expire_date / page_type) از پروژه دیگر
   // ============================================================
   /// با استفاده از `apikey_panel` یک ریکوست POST به Edge Function پروژه
@@ -360,11 +468,36 @@ class AppwriteService {
           SharedPrefManager.userExpireDate;
 
       final pageTypeStr = profile['page_type']?.toString() ?? '';
-      final pageTypeList = pageTypeStr
+      final panelPageTypes = pageTypeStr
           .split(',')
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty)
           .toList();
+
+      // 🧑‍💼 برای کاربر عادی، page_type از پنل (که مساوی دسترسی‌های ادمین است)
+      // بازنویسی نمی‌شود. فقط مواردی که ادمین دیگر ندارد از کاربر گرفته می‌شود.
+      // برای ادمین، همان لیست پنل اعمال می‌شود.
+      final List<String> finalPageTypes;
+      if (SharedPrefManager.isAdmin) {
+        finalPageTypes = panelPageTypes;
+      } else {
+        // 📌 برای کاربر: page_type از خود ردیف پروفایل در DB خوانده می‌شود
+        // (تا تغییرات ادمین بلافاصله اعمال شود)، سپس محدود به دسترسی‌های
+        // فعلی ادمین می‌شود (چون پنل مشترک است).
+        final dbPageTypeStr = user['page_type']?.toString() ?? '';
+        final dbPageTypes = dbPageTypeStr
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        finalPageTypes = dbPageTypes
+            .where((t) => panelPageTypes.contains(t))
+            .toList();
+        print(
+          '👤 refreshProfileFromPanel (user): db=${dbPageTypes.length} types, '
+          'kept=$finalPageTypes (panel has ${panelPageTypes.length})',
+        );
+      }
 
       // 💾 ذخیره در سشن محلی
       await SharedPrefManager.instance.setString(
@@ -373,7 +506,7 @@ class AppwriteService {
       );
       await SharedPrefManager.instance.setStringList(
         SharedPrefManager.keyUserPageType,
-        pageTypeList,
+        finalPageTypes,
       );
       // 🆕 تاریخ ساخت پروفایل برای محاسبهٔ درصد پیشرفت اعتبار
       await SharedPrefManager.setUserCreatedAt(user['created_at']?.toString());
@@ -386,7 +519,7 @@ class AppwriteService {
             .from('profiles')
             .update({
               'expire_date': expireDate,
-              'page_type': pageTypeList.join(','),
+              'page_type': finalPageTypes.join(','),
             })
             .eq('id', documentId);
         print('✅ refreshProfileFromPanel: profiles row updated');
@@ -394,7 +527,7 @@ class AppwriteService {
 
       print(
         '✅ refreshProfileFromPanel: expire_date=$expireDate, '
-        'page_type=$pageTypeList',
+        'page_type=$finalPageTypes',
       );
 
       return true;
@@ -472,6 +605,46 @@ class AppwriteService {
     } catch (e) {
       print('❌ Error getting my profile: $e');
       return null;
+    }
+  }
+
+  // ============================================================
+  // 🧑‍💼 مدیریت کاربران (فقط ادمین) — RLS به ادمین اجازه می‌دهد
+  // ============================================================
+
+  /// لیست تمام پروفایل‌ها را برمی‌گرداند (فقط ادمین می‌تواند بخواند).
+  static Future<List<Map<String, dynamic>>> listUsers() async {
+    try {
+      final response = await _client
+          .from('profiles')
+          .select(
+            'id, user_id, fullname, brand_name, path_url, phone, domain_url, '
+            'expire_date, page_type, created_at, logo_url',
+          )
+          .order('created_at', ascending: false);
+
+      if (response is! List) return [];
+      return response.cast<Map<String, dynamic>>();
+    } catch (e) {
+      print('❌ listUsers error: $e');
+      return [];
+    }
+  }
+
+  /// page_type یک کاربر را به‌روزرسانی می‌کند (فقط ادمین).
+  static Future<bool> updateUserPageTypes(
+    String documentId,
+    List<String> pageTypes,
+  ) async {
+    try {
+      await _client
+          .from('profiles')
+          .update({'page_type': pageTypes.join(',')})
+          .eq('id', documentId);
+      return true;
+    } catch (e) {
+      print('❌ updateUserPageTypes error: $e');
+      return false;
     }
   }
 
@@ -1078,15 +1251,7 @@ class AppwriteService {
   // ============================================================
 
   // ============================================================
-  // �️ بخش سئو پروفایل (seo_profiles) حذف شد
-  // ------------------------------------------------------------
-  // صفحه `lib/admin/seo_profile.dart` و آیتم منوی «سئو پروفایل»
-  // از این پروژه پاک شده‌اند. جدول `seo_profiles` دیگر استفاده
-  // نمی‌شود.
-  // ============================================================
-
-  // ============================================================
-  // �🖼️ آپلود فایل در Supabase Storage (ریشه باکت images)
+  // 🖼️ آپلود فایل در Supabase Storage (ریشه باکت images)
   // ============================================================
   static const String _storageBucket = 'images';
 

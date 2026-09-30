@@ -23,6 +23,10 @@ import 'package:fluttericon/typicons_icons.dart';
 /// (داشبورد بعد از سینک پروفایل این را صدا می‌زند)
 final ValueNotifier<int> profileRefreshNotifier = ValueNotifier<int>(0);
 
+/// 🔒 نوتیفایر سراسری برای قفل کردن منو هنگام همگام‌سازی پروفایل.
+/// داشبورد این را true/false می‌کند و MainScreen روی باز شدن drawer نظارت می‌کند.
+final ValueNotifier<bool> profileSyncingNotifier = ValueNotifier<bool>(false);
+
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
@@ -40,12 +44,25 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     // 🔄 بازسازی منو وقتی page_type از بیرون تغییر کرد
     profileRefreshNotifier.addListener(_onProfileRefreshed);
+    // 🔒 نظارت بر قفل همگام‌سازی
+    profileSyncingNotifier.addListener(_onSyncingChanged);
   }
 
   @override
   void dispose() {
     profileRefreshNotifier.removeListener(_onProfileRefreshed);
+    profileSyncingNotifier.removeListener(_onSyncingChanged);
     super.dispose();
+  }
+
+  void _onSyncingChanged() {
+    if (!mounted) return;
+    // 🔒 اگر منو باز است و همگام‌سازی شروع شد، بلافاصله ببند
+    if (profileSyncingNotifier.value &&
+        _scaffoldKey.currentState?.isDrawerOpen == true) {
+      _scaffoldKey.currentState?.closeDrawer();
+    }
+    setState(() {});
   }
 
   void _onProfileRefreshed() {
@@ -205,6 +222,8 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _onSelectItem(int index) {
+    // 🔒 در حالت همگام‌سازی اجازه‌ی جابجایی صفحه را نده
+    if (profileSyncingNotifier.value) return;
     setState(() => _selectedIndex = index);
     Navigator.of(context).pop();
   }
@@ -223,9 +242,11 @@ class _MainScreenState extends State<MainScreen> {
     final currentKey = items[_selectedIndex]['key'] as String;
     _currentKey = currentKey;
 
+    final isLocked = profileSyncingNotifier.value;
+
     return Scaffold(
       key: _scaffoldKey,
-      drawer: _buildDrawer(items),
+      drawer: isLocked ? null : _buildDrawer(items),
       body: _buildPage(currentKey),
     );
   }

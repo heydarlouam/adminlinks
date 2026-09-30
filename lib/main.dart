@@ -15,8 +15,8 @@ void main() async {
 
   // ✅ راه‌اندازی Supabase
   await Supabase.initialize(
-    url: 'https://bgmlncjkplmzoalljhig.supabase.co',
-    anonKey: 'sb_publishable_kwuvDWV2jrlM-pC6dDVVYg_5bkiDGoS',
+    url: 'https://rzkhudutsavbbdzkrpsr.supabase.co',
+    anonKey: 'sb_publishable_rUvGJLJFJMDh2wpyfcRRdA_wVrPFtKe',
   );
 
   LicenseRegistry.addLicense(() async* {

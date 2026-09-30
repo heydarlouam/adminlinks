@@ -6,7 +6,8 @@ import 'dart:js' as js;
 import 'package:adminlinks/admin/drawer_menu.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
-
+import 'package:adminlinks/admin/user_management.dart';
+import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,11 +33,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String? _qrErrorMessage;
   bool _decoderReady = false;
 
+  // 🔒 وضعیت همگام‌سازی اولیه: تا اتمام آن منو قفل و داشبورد شیمر می‌شود
+  bool _isSyncing = true;
+
   @override
   void initState() {
     super.initState();
     _checkDecoder();
-    _refreshProfileFromPanel();
+    // 🔒 همگام‌سازی اولیه با قفل منو + شیمر
+    _refreshWithLock();
   }
 
   // ============================================================
@@ -55,6 +60,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } else {
       print('⚠️ Dashboard: profile sync failed');
     }
+  }
+
+  /// 🔒 نسخه‌ی قابل استفاده در UI: منو را قفل و شیمر را روشن می‌کند.
+  Future<void> _refreshWithLock() async {
+    setState(() => _isSyncing = true);
+    profileSyncingNotifier.value = true;
+    try {
+      await _refreshProfileFromPanel();
+    } finally {
+      profileSyncingNotifier.value = false;
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
+
+  /// 🚫 باز کردن منو در حالت همگام‌سازی مجاز نیست
+  void _onMenuPressed() {
+    if (!mounted || _isSyncing) return;
+    widget.onMenuPressed?.call();
   }
 
   void _checkDecoder() {
@@ -209,8 +232,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       elevation: 0,
       leading: IconButton(
         icon: const Icon(Typicons.menu),
-        onPressed: widget.onMenuPressed,
-        tooltip: 'منو',
+        onPressed: _onMenuPressed,
+        tooltip: _isSyncing ? 'در حال دریافت اطلاعات...' : 'منو',
       ),
       title: const Text(
         'داشبورد',
@@ -923,6 +946,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ============================================================
+  // 🧑‍💼 بخش مدیریت کاربران (فقط ادمین)
+  // ============================================================
+  Widget _buildUserManagementSection() {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const UserManagementScreen()),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF3949AB).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.people_alt_outlined,
+                color: Color(0xFF3949AB),
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'مدیریت کاربران',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'مدیریت دسترسی‌های کاربران (page_type)',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
   // 🎯 Build اصلی
   // ============================================================
   @override
@@ -939,27 +1024,138 @@ class _DashboardScreenState extends State<DashboardScreen> {
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
       body: RefreshIndicator(
-        onRefresh: _refreshProfileFromPanel,
+        onRefresh: _refreshWithLock,
         color: const Color(0xFF3949AB),
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildWelcomeCard(
-                expireColor: expireColor,
-                expireStatus: expireStatus,
-                formattedDate: formattedDate,
-                remainingDays: remainingDays,
-                expiryProgress: expiryProgress,
-                hasDomain: hasDomain,
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildWelcomeCard(
+                    expireColor: expireColor,
+                    expireStatus: expireStatus,
+                    formattedDate: formattedDate,
+                    remainingDays: remainingDays,
+                    expiryProgress: expiryProgress,
+                    hasDomain: hasDomain,
+                  ),
+
+                  // 🧑‍💼 بخش مدیریت کاربران (فقط ادمین)
+                  if (SharedPrefManager.isAdmin) ...[
+                    const SizedBox(height: 16),
+                    _buildUserManagementSection(),
+                  ],
+
+                  _buildQRCodeSection(),
+                  const SizedBox(height: 20),
+                ],
               ),
-              _buildQRCodeSection(),
-              const SizedBox(height: 20),
+            ),
+
+            // 🔒 لایه‌ی شیمر تا اتمام همگام‌سازی اولیه
+            if (_isSyncing) _buildSyncingOverlay(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🔒 لایه‌ی «در حال دریافت اطلاعات»
+  // ============================================================
+  Widget _buildSyncingOverlay() {
+    return Container(
+      color: const Color(0xFFF5F7FB),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 👤 جایگزین کارت خوش‌آمدی
+          ShimmerBox(
+            baseColor: const Color(0xFFC5CAEA),
+            highlightColor: Colors.white.withOpacity(0.65),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFC5CAEA),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ShimmerPlaceholder(height: 10, width: 90),
+                        const SizedBox(height: 10),
+                        ShimmerPlaceholder(height: 16, width: 150),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // ⏰ جایگزین کارت انقضا
+          ShimmerBox(
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8EAF6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShimmerPlaceholder(height: 14, width: 110),
+                  const SizedBox(height: 12),
+                  ShimmerPlaceholder(height: 18, width: 170),
+                  const SizedBox(height: 14),
+                  ShimmerPlaceholder(height: 8, width: double.infinity),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // 💬 پیام وضعیت
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Color(0xFF3949AB),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Text(
+                'در حال دریافت اطلاعات...',
+                style: TextStyle(
+                  color: Color(0xFF3949AB),
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

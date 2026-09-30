@@ -47,6 +47,7 @@ class SharedPrefManager {
   static const String keyIsLoggedIn = 'is_logged_in';
   static const String keyDocumentId = 'document_id';
   static const String keyApiKeyPanel = 'apikey_panel'; // 🆕 کلید پنل کاربر
+  static const String keyUserRole = 'user_role'; // 🆕 نقش کاربر (admin/user)
 
   // کلیدهای Arvan
   static const String keyArvanAccessKey = 'arvan_access_key';
@@ -193,6 +194,16 @@ class SharedPrefManager {
       instance.getString(keyUserExpireDate) ?? '';
 
   static String get apiKeyPanel => instance.getString(keyApiKeyPanel) ?? '';
+
+  // ============================================================
+  // 🧑‍💼 نقش کاربر (admin / user)
+  // ============================================================
+  static String get userRole => instance.getString(keyUserRole) ?? 'user';
+
+  static bool get isAdmin => userRole == 'admin';
+
+  static Future<void> setUserRole(String role) async =>
+      await instance.setString(keyUserRole, role);
 
   static Future<void> setApiKeyPanel(String value) async =>
       await instance.setString(keyApiKeyPanel, value);

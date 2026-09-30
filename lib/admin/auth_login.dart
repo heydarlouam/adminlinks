@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:adminlinks/admin/drawer_menu.dart';
+import 'package:adminlinks/admin/register_screen.dart';
 import 'package:adminlinks/admin/service/offline.dart';
 import 'package:adminlinks/admin/service/online.dart';
 
@@ -12,7 +13,21 @@ import 'package:fluttericon/typicons_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    super.key,
+    this.initialEmail,
+    this.initialPassword,
+    this.autoLogin = false,
+  });
+
+  /// ایمیل پر شدهٔ اولیه (مثلاً بعد از ثبت‌نام)
+  final String? initialEmail;
+
+  /// رمز عبور پر شدهٔ اولیه (مثلاً بعد از ثبت‌نام)
+  final String? initialPassword;
+
+  /// اگر `true` باشد، بلافاصله بعد از باز شدن صفحه لاگین می‌شود
+  final bool autoLogin;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -84,6 +99,21 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
     // بارگذاری remember me
     _loadRememberMe();
+
+    // 📝 مقادیر اولیه (مثلاً بعد از ثبت‌نام)
+    if (widget.initialEmail != null) {
+      _emailController.text = widget.initialEmail!;
+    }
+    if (widget.initialPassword != null) {
+      _passwordController.text = widget.initialPassword!;
+    }
+
+    // 🚀 لاگین خودکار بعد از ثبت‌نام
+    if (widget.autoLogin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _login();
+      });
+    }
   }
 
   Future<void> _loadRememberMe() async {
@@ -186,6 +216,14 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
         expireDate: profile['expire_date']?.toString() ?? '',
         createdAt: profile['created_at']?.toString() ?? '',
       );
+
+      // 🧑‍💼 ذخیره نقش کاربر (admin / user) از app_metadata
+      final role =
+          Supabase.instance.client.auth.currentUser?.appMetadata['role']
+              ?.toString() ??
+          'user';
+      await SharedPrefManager.setUserRole(role);
+      print('🧑‍💼 LOGIN: role saved = $role');
 
       // 📦 تنظیمات فضای ابری (Arvan) در داشبورد و از طریق
       // `refreshProfileFromPanel` در SharedPrefManager ذخیره می‌شوند.
@@ -551,6 +589,29 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
           // 🚀 دکمه ورود
           _buildLoginButton(),
+          const SizedBox(height: 16),
+
+          // 📝 لینک رفتن به صفحه ثبت‌نام
+          TextButton(
+            onPressed: _isLoading
+                ? null
+                : () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const RegisterScreen(),
+                      ),
+                    );
+                  },
+            child: Text(
+              'حساب کاربری ندارید؟ ثبت‌نام کنید',
+              style: TextStyle(
+                fontSize: 13,
+                color: _primaryMid,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
         ],
       ),
     );
