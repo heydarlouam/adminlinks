@@ -251,9 +251,9 @@ jobs:
           }
 
           download_with_fallback "$LAUNCHER_ICON" "assets/image/link_tm_luncher.png"
-          download_with_fallback "$SPLASH_LIGHT" "assets/image/logo_bg_tm_light.png"
-          download_with_fallback "$SPLASH_DARK" "assets/image/logo_bg_tm_dark.png"
-
+          download_with_fallback "$SPLASH_LIGHT" "assets/image/logo_bg_tm_dark.png"
+          download_with_fallback "$SPLASH_DARK" "assets/image/logo_bg_tm_light.png"
+          
           echo "========================================"
           echo "🔍 DEBUG: Downloaded file info"
           echo "========================================"
