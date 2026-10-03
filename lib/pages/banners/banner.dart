@@ -1,19 +1,15 @@
 import 'dart:async';
-
+import 'package:adminlinks/pages/banners/bloc/banners_bloc.dart';
+import 'package:adminlinks/pages/banners/bloc/banners_event.dart';
+import 'package:adminlinks/pages/banners/bloc/banners_state.dart';
 import 'package:adminlinks/pages/global/multi_link_view.dart';
 import 'package:adminlinks/pages/global/multi_links.dart';
-
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
-import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-import 'package:adminlinks/injection.dart';
-
 import 'package:adminlinks/pages/global/uplouad_arvan.dart';
-import 'package:adminlinks/core/models/banner_model.dart';
-import 'package:adminlinks/data/repositories/banner_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -29,111 +25,19 @@ class BannersScreen extends StatefulWidget {
 }
 
 class _BannersScreenState extends State<BannersScreen> {
-  bool _isLoading = false;
-  bool _hasArvanConfig = false;
-  List<Map<String, dynamic>> _banners = [];
-
-  Future<void> _shiftSortOrders({
-    required int fromOrder,
-    String? excludeBannerId,
-  }) async {
-    final toShift =
-        _banners
-            .where(
-              (b) =>
-                  (b['sort_order'] ?? 0) >= fromOrder &&
-                  b['id'] != excludeBannerId,
-            )
-            .toList()
-          ..sort(
-            (a, b) => (a['sort_order'] ?? 0).compareTo(b['sort_order'] ?? 0),
-          );
-
-    for (final banner in toShift) {
-      final newOrder = ((banner['sort_order'] ?? 0) as int) + 1;
-      banner['sort_order'] = newOrder;
-
-      await getIt<BannerRepository>().updateBanner(
-        documentId: banner['id'].toString(),
-        imageUrl: banner['image_url']?.toString() ?? '',
-        linkUrl: banner['link_url'].toString(),
-        sortOrder: newOrder,
-        isActive: (banner['is_active'] ?? 1) as int,
-      );
-    }
-  }
-
-  int _calculateSortOrder(String? inputSortOrder) {
-    if (inputSortOrder == null || inputSortOrder.trim().isEmpty) {
-      if (_banners.isEmpty) return 1;
-
-      final maxOrder = _banners
-          .map((b) => (b['sort_order'] ?? 0) as int)
-          .fold<int>(0, (prev, curr) => curr > prev ? curr : prev);
-
-      return maxOrder + 1;
-    }
-
-    final parsed = int.tryParse(inputSortOrder.trim());
-    if (parsed == null || parsed < 1) return 1;
-
-    return parsed;
-  }
+  late final BannersBloc _bloc;
 
   @override
   void initState() {
     super.initState();
-    _checkArvanAndLoad();
+    _bloc = context.read<BannersBloc>();
+    _bloc.add(const BannersLoadRequested());
   }
 
-  Future<void> _checkArvanAndLoad() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final hasArvan = await _checkArvanConfig();
-      if (!mounted) return;
-
-      setState(() {
-        _hasArvanConfig = hasArvan;
-      });
-
-      if (hasArvan) {
-        await _loadData();
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('لطفاً ابتدا تنظیمات Arvan را در پروفایل وارد کنید');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<bool> _checkArvanConfig() async {
-    try {
-      return getIt<ArvanLocalStorage>().hasConfig;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-    try {
-      final banners = await getIt<BannerRepository>()
-          .getBanners(getIt<UserLocalStorage>().userId)
-          .then((r) => r.fold((_) => <BannerModel>[], (b) => b));
-      if (!mounted) return;
-      setState(() {
-        _banners = banners.map((b) => b.toMap()).toList();
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   void _showSuccessSnackbar(String message) {
@@ -174,14 +78,6 @@ class _BannersScreenState extends State<BannersScreen> {
     );
   }
 
-  void _showSnackbar(String title, String message, {bool isError = false}) {
-    if (isError) {
-      _showErrorSnackbar(message);
-    } else {
-      _showSuccessSnackbar(message);
-    }
-  }
-
   // ============================================================
   // ➕ افزودن بنر
   // ============================================================
@@ -189,7 +85,7 @@ class _BannersScreenState extends State<BannersScreen> {
     // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
     if (ExpiredAccountGuard.blockIfExpired(context)) return;
 
-    if (!_hasArvanConfig) {
+    if (!_bloc.state.hasArvanConfig) {
       _showErrorSnackbar('ابتدا تنظیمات Arvan را در پروفایل وارد کنید');
       return;
     }
@@ -250,14 +146,16 @@ class _BannersScreenState extends State<BannersScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   sliver: SliverToBoxAdapter(
                     child: _BannerForm(
-                      hasArvanConfig: _hasArvanConfig,
+                      hasArvanConfig: _bloc.state.hasArvanConfig,
                       onSave:
                           (imageUrl, linkUrl, sortOrderInput, isActive) async {
-                            await _createBanner(
-                              imageUrl: imageUrl,
-                              linkUrl: linkUrl,
-                              sortOrderInput: sortOrderInput,
-                              isActive: isActive,
+                            _bloc.add(
+                              BannerCreated(
+                                imageUrl: imageUrl,
+                                linkUrl: linkUrl,
+                                sortOrderInput: sortOrderInput,
+                                isActive: isActive,
+                              ),
                             );
                           },
                     ),
@@ -335,19 +233,21 @@ class _BannersScreenState extends State<BannersScreen> {
                   sliver: SliverToBoxAdapter(
                     child: _BannerForm(
                       banner: banner,
-                      hasArvanConfig: _hasArvanConfig,
+                      hasArvanConfig: _bloc.state.hasArvanConfig,
                       onSave:
                           (imageUrl, linkUrl, sortOrderInput, isActive) async {
-                            await _updateBanner(
-                              documentId: banner['id'],
-                              imageUrl: imageUrl,
-                              linkUrl: linkUrl,
-                              sortOrderInput: sortOrderInput,
-                              isActive: isActive,
+                            _bloc.add(
+                              BannerUpdated(
+                                documentId: banner['id'],
+                                imageUrl: imageUrl,
+                                linkUrl: linkUrl,
+                                sortOrderInput: sortOrderInput,
+                                isActive: isActive,
+                              ),
                             );
                           },
                       onDelete: () async {
-                        await _deleteBanner(banner['id']);
+                        _bloc.add(BannerDeleted(documentId: banner['id']));
                       },
                     ),
                   ),
@@ -363,140 +263,6 @@ class _BannersScreenState extends State<BannersScreen> {
   // ============================================================
   // 💾 CRUD
   // ============================================================
-  Future<void> _createBanner({
-    required String imageUrl,
-    String? linkUrl,
-    required String? sortOrderInput,
-    required int isActive,
-  }) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final sortOrder = _calculateSortOrder(sortOrderInput);
-
-      final isDuplicate = _banners.any(
-        (b) => (b['sort_order'] ?? 0) == sortOrder,
-      );
-
-      if (isDuplicate) {
-        await _shiftSortOrders(fromOrder: sortOrder);
-      }
-
-      final newBanner = await getIt<BannerRepository>().createBanner(
-        profileId: getIt<UserLocalStorage>().userId,
-        imageUrl: imageUrl,
-        linkUrl: linkUrl ?? '',
-        sortOrder: sortOrder,
-        isActive: isActive,
-      );
-
-      if (!mounted) return;
-
-      newBanner.fold(
-        (_) {
-          setState(() => _isLoading = false);
-          _showErrorSnackbar('خطا در افزودن بنر');
-        },
-        (_) async {
-          await _loadData();
-
-          if (!mounted) return;
-          _showSuccessSnackbar(
-            isDuplicate
-                ? 'بنر اضافه شد و ترتیب‌ها به‌روزرسانی شد'
-                : 'بنر با موفقیت اضافه شد',
-          );
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _updateBanner({
-    required String documentId,
-    required String imageUrl,
-    String? linkUrl,
-    required String? sortOrderInput,
-    required int isActive,
-  }) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final oldBanner = _banners.firstWhere(
-        (b) => b['id'] == documentId,
-        orElse: () => {},
-      );
-      final oldOrder = (oldBanner['sort_order'] ?? 0) as int;
-
-      final sortOrder = _calculateSortOrder(sortOrderInput);
-
-      final isDuplicate = _banners.any(
-        (b) => b['id'] != documentId && (b['sort_order'] ?? 0) == sortOrder,
-      );
-
-      if (isDuplicate) {
-        await _shiftSortOrders(
-          fromOrder: sortOrder,
-          excludeBannerId: documentId,
-        );
-      }
-
-      final success = (await getIt<BannerRepository>().updateBanner(
-        documentId: documentId,
-        imageUrl: imageUrl,
-        linkUrl: linkUrl,
-        sortOrder: sortOrder,
-        isActive: isActive,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        await _loadData();
-
-        if (!mounted) return;
-        _showSuccessSnackbar(
-          isDuplicate
-              ? 'بنر ویرایش شد و ترتیب‌ها به‌روزرسانی شد'
-              : 'بنر با موفقیت ویرایش شد',
-        );
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش بنر');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _deleteBanner(String documentId) async {
-    setState(() => _isLoading = true);
-    try {
-      final success = (await getIt<BannerRepository>().deleteBanner(
-        documentId,
-      )).isRight();
-      if (!mounted) return;
-      if (success) {
-        setState(() {
-          _banners.removeWhere((b) => b['id'] == documentId);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('بنر با موفقیت حذف شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف بنر');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
 
   // ============================================================
   // 🎨 AppBar
@@ -533,7 +299,7 @@ class _BannersScreenState extends State<BannersScreen> {
           ),
           child: IconButton(
             icon: const Icon(Typicons.arrows_cw, size: 20),
-            onPressed: _checkArvanAndLoad,
+            onPressed: () => _bloc.add(const BannersLoadRequested()),
             tooltip: 'به‌روزرسانی',
           ),
         ),
@@ -547,58 +313,74 @@ class _BannersScreenState extends State<BannersScreen> {
   // ============================================================
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : !_hasArvanConfig
-          ? _buildNoArvanState()
-          : _banners.isEmpty
-          ? _buildEmptyState()
-          : _buildBannersList(),
-      floatingActionButton: _hasArvanConfig
-          ? FloatingActionButton.extended(
-              onPressed: _showAddBannerSheet,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
-              label: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFD81B60), Color(0xFF880E4F)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFD81B60).withOpacity(0.4),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
+    return BlocConsumer<BannersBloc, BannersState>(
+      listener: (context, state) {
+        if (state.message == null) return;
+        if (state.status == BannersStatus.failure) {
+          _showErrorSnackbar(state.message!);
+        } else if (state.status == BannersStatus.success) {
+          _showSuccessSnackbar(state.message!);
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          appBar: _buildAppBar(),
+          body: state.status == BannersStatus.loading
+              ? const Center(child: CircularProgressIndicator())
+              : !state.hasArvanConfig
+              ? _buildNoArvanState()
+              : state.banners.isEmpty
+              ? _buildEmptyState()
+              : _buildBannersList(),
+          floatingActionButton: state.hasArvanConfig
+              ? FloatingActionButton.extended(
+                  onPressed: _showAddBannerSheet,
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  label: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Typicons.plus_outline, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'افزودن بنر',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFD81B60), Color(0xFF880E4F)],
                       ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFD81B60).withOpacity(0.4),
+                          blurRadius: 15,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            )
-          : null,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Typicons.plus_outline,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'افزودن بنر',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : null,
+        );
+      },
     );
   }
 
@@ -733,7 +515,9 @@ class _BannersScreenState extends State<BannersScreen> {
   // ============================================================
   Widget _buildEmptyState() {
     return RefreshIndicator(
-      onRefresh: _checkArvanAndLoad,
+      onRefresh: () async {
+        _bloc.add(const BannersLoadRequested());
+      },
       color: const Color(0xFFD81B60),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -782,7 +566,7 @@ class _BannersScreenState extends State<BannersScreen> {
   // 📋 لیست بنرها
   // ============================================================
   Widget _buildBannersList() {
-    final sortedBanners = List<Map<String, dynamic>>.from(_banners)
+    final sortedBanners = List<Map<String, dynamic>>.from(_bloc.state.banners)
       ..sort((a, b) => (a['sort_order'] ?? 0).compareTo(b['sort_order'] ?? 0));
 
     final activeCount = sortedBanners.where((b) => b['is_active'] == 1).length;
@@ -847,13 +631,17 @@ class _BannersScreenState extends State<BannersScreen> {
         // لیست
         Expanded(
           child: RefreshIndicator(
-            onRefresh: _checkArvanAndLoad,
+            onRefresh: () async {
+              _bloc.add(const BannersLoadRequested());
+            },
             color: const Color(0xFFD81B60),
             child: ReorderableListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
               itemCount: sortedBanners.length,
               onReorder: (oldIndex, newIndex) {
-                _handleReorder(oldIndex, newIndex, sortedBanners);
+                _bloc.add(
+                  BannersReordered(oldIndex: oldIndex, newIndex: newIndex),
+                );
               },
               itemBuilder: (context, index) {
                 final banner = sortedBanners[index];
@@ -1212,41 +1000,6 @@ class _BannersScreenState extends State<BannersScreen> {
   // ============================================================
   // 🔄 جابجایی
   // ============================================================
-  Future<void> _handleReorder(
-    int oldIndex,
-    int newIndex,
-    List<Map<String, dynamic>> sortedBanners,
-  ) async {
-    if (newIndex > oldIndex) newIndex -= 1;
-
-    final movedItem = sortedBanners.removeAt(oldIndex);
-    sortedBanners.insert(newIndex, movedItem);
-
-    setState(() {
-      for (int i = 0; i < sortedBanners.length; i++) {
-        sortedBanners[i]['sort_order'] = i + 1;
-      }
-      _banners = List.from(sortedBanners);
-    });
-
-    try {
-      for (int i = 0; i < sortedBanners.length; i++) {
-        final banner = sortedBanners[i];
-        await getIt<BannerRepository>().updateBanner(
-          documentId: banner['id'].toString(),
-          imageUrl: banner['image_url']?.toString() ?? '',
-          linkUrl: banner['link_url'].toString(),
-          sortOrder: i + 1,
-          isActive: (banner['is_active'] ?? 1) as int,
-        );
-      }
-      debugPrint('✅ ترتیب جدید ذخیره شد');
-    } catch (e) {
-      debugPrint('❌ Error saving order: $e');
-      _showErrorSnackbar('خطا در ذخیره ترتیب');
-      await _loadData();
-    }
-  }
 }
 
 class _BannerForm extends StatefulWidget {

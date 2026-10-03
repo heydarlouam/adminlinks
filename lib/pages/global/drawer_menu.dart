@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:adminlinks/pages/certificates/CertificatesScreen.dart';
 import 'package:adminlinks/pages/auth/auth_login.dart';
 import 'package:adminlinks/pages/banners/banner.dart';
+import 'package:adminlinks/pages/banners/bloc/banners_bloc.dart';
 import 'package:adminlinks/pages/cards/card_bank.dart';
 import 'package:adminlinks/pages/dashboard/dashboard.dart';
 import 'package:adminlinks/pages/links/links_screen.dart';
@@ -20,6 +19,7 @@ import 'package:adminlinks/pages/working_hours/working_hours.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -218,7 +218,10 @@ class _MainScreenState extends State<MainScreen> {
       case 'appointments':
         return AppointmentsScreen(onMenuPressed: openDrawer);
       case 'banners':
-        return BannersScreen(onMenuPressed: openDrawer);
+        return BlocProvider<BannersBloc>(
+          create: (_) => BannersBloc(),
+          child: BannersScreen(onMenuPressed: openDrawer),
+        );
       case 'certificates':
         return CertificatesScreen(onMenuPressed: openDrawer);
       default:
