@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/prefs_holder.dart';
 import 'package:adminlinks/injection.dart';

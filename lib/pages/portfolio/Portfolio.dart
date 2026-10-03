@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/menu_portfolio/category.dart';
-import 'package:adminlinks/admin/menu_portfolio/category_items.dart';
+import 'package:adminlinks/pages/menu/category.dart';
+import 'package:adminlinks/pages/menu/category_items.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/core/models/category_item_model.dart';
 import 'package:adminlinks/core/models/category_model.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
@@ -19,24 +19,24 @@ import 'package:fluttericon/typicons_icons.dart';
 
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
-class MenuScreen extends StatefulWidget {
+class PortfolioScreen extends StatefulWidget {
   final VoidCallback? onMenuPressed;
 
-  const MenuScreen({super.key, this.onMenuPressed});
+  const PortfolioScreen({super.key, this.onMenuPressed});
 
   @override
-  State<MenuScreen> createState() => _MenuScreenState();
+  State<PortfolioScreen> createState() => _PortfolioScreenState();
 }
 
-class _MenuScreenState extends State<MenuScreen> {
+class _PortfolioScreenState extends State<PortfolioScreen> {
   bool _isLoading = false;
   List<Map<String, dynamic>> _categories = [];
 
   // 📊 تعداد آیتم‌ها در هر دسته
   Map<String, int> _itemCounts = {};
 
-  static const Color _primaryBlue = Color(0xFF0288D1);
-  static const Color _darkBlue = Color(0xFF01579B);
+  static const Color _primaryPurple = Color(0xFF7B1FA2);
+  static const Color _darkPurple = Color(0xFF4A148C);
 
   @override
   void initState() {
@@ -45,12 +45,13 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+
     try {
-      setState(() => _isLoading = true);
       final categories = await getIt<CategoryRepository>()
           .getProfileCategories(
             profileId: getIt<UserLocalStorage>().userId,
-            type: 'menu',
+            type: 'portfolio',
           )
           .then((r) => r.fold((_) => <CategoryModel>[], (c) => c));
 
@@ -155,17 +156,17 @@ class _MenuScreenState extends State<MenuScreen> {
             heroImage: Container(
               height: 90,
               decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [_primaryBlue, _darkBlue]),
+                gradient: LinearGradient(colors: [_primaryPurple, _darkPurple]),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: const Center(
-                child: Icon(Typicons.menu, size: 48, color: Colors.white),
+                child: Icon(Typicons.briefcase, size: 48, color: Colors.white),
               ),
             ),
             pageTitle: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
-                'افزودن دسته‌بندی منو',
+                'افزودن دسته‌بندی نمونه کار',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
@@ -179,8 +180,8 @@ class _MenuScreenState extends State<MenuScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   sliver: SliverToBoxAdapter(
                     child: AddCategoryForm(
-                      hintText: 'مثال: غذاهای ایرانی',
-                      primaryColor: _primaryBlue,
+                      hintText: 'مثال: پروژه‌های موبایل',
+                      primaryColor: _primaryPurple,
                       onSave: (name) async {
                         await _createCategory(name);
                       },
@@ -203,7 +204,7 @@ class _MenuScreenState extends State<MenuScreen> {
           .createProfileCategory(
             profileId: getIt<UserLocalStorage>().userId,
             nameFa: name,
-            type: 'menu',
+            type: 'portfolio',
             isActive: true,
           );
 
@@ -267,7 +268,7 @@ class _MenuScreenState extends State<MenuScreen> {
             heroImage: Container(
               height: 90,
               decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [_primaryBlue, _darkBlue]),
+                gradient: LinearGradient(colors: [_primaryPurple, _darkPurple]),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: const Center(
@@ -277,7 +278,7 @@ class _MenuScreenState extends State<MenuScreen> {
             pageTitle: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
-                'ویرایش دسته‌بندی منو',
+                'ویرایش دسته‌بندی نمونه کار',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
@@ -292,7 +293,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   sliver: SliverToBoxAdapter(
                     child: EditCategoryForm(
                       category: category,
-                      primaryColor: _primaryBlue,
+                      primaryColor: _primaryPurple,
                       onSave: (name, isActive) async {
                         await _updateCategory(category['id'], name, isActive);
                       },
@@ -382,7 +383,7 @@ class _MenuScreenState extends State<MenuScreen> {
         builder: (context) => CategoryItemsScreen(
           categoryId: category['id'],
           categoryName: category['name_fa'] ?? '',
-          type: 'menu',
+          type: 'portfolio',
         ),
       ),
     );
@@ -402,7 +403,7 @@ class _MenuScreenState extends State<MenuScreen> {
         tooltip: 'منو',
       ),
       title: const Text(
-        'منوها',
+        'نمونه کارها',
         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
       ),
       backgroundColor: Colors.transparent,
@@ -412,7 +413,7 @@ class _MenuScreenState extends State<MenuScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [_primaryBlue, _darkBlue],
+            colors: [_primaryPurple, _darkPurple],
           ),
         ),
       ),
@@ -455,11 +456,13 @@ class _MenuScreenState extends State<MenuScreen> {
         label: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_primaryBlue, _darkBlue]),
+            gradient: const LinearGradient(
+              colors: [_primaryPurple, _darkPurple],
+            ),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: _primaryBlue.withOpacity(0.4),
+                color: _primaryPurple.withOpacity(0.4),
                 blurRadius: 15,
                 offset: const Offset(0, 6),
               ),
@@ -491,7 +494,7 @@ class _MenuScreenState extends State<MenuScreen> {
   Widget _buildEmptyState() {
     return RefreshIndicator(
       onRefresh: _loadData,
-      color: _primaryBlue,
+      color: _primaryPurple,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -504,18 +507,18 @@ class _MenuScreenState extends State<MenuScreen> {
                 Container(
                   padding: const EdgeInsets.all(30),
                   decoration: BoxDecoration(
-                    color: _primaryBlue.withOpacity(0.1),
+                    color: _primaryPurple.withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Typicons.menu,
+                    Typicons.briefcase,
                     size: 60,
-                    color: _primaryBlue,
+                    color: _primaryPurple,
                   ),
                 ),
                 const SizedBox(height: 20),
                 const Text(
-                  'هنوز دسته‌بندی منویی نداری',
+                  'هنوز دسته‌بندی نمونه کاری نداری',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -547,7 +550,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
     return RefreshIndicator(
       onRefresh: _loadData,
-      color: _primaryBlue,
+      color: _primaryPurple,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -560,7 +563,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   icon: Typicons.th_list,
                   label: 'دسته‌بندی‌ها',
                   value: '${_categories.length}',
-                  color: _primaryBlue,
+                  color: _primaryPurple,
                 ),
               ),
               const SizedBox(width: 12),
@@ -582,7 +585,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   icon: Typicons.th_large,
                   label: 'کل آیتم‌ها',
                   value: '$totalItems',
-                  color: const Color(0xFF7B1FA2),
+                  color: const Color(0xFF0288D1),
                 ),
               ),
               const SizedBox(width: 12),
@@ -693,13 +696,13 @@ class _MenuScreenState extends State<MenuScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: isActive
-                          ? [_primaryBlue, _darkBlue]
+                          ? [_primaryPurple, _darkPurple]
                           : [Colors.grey.shade400, Colors.grey.shade600],
                     ),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Icon(
-                    Typicons.menu,
+                    Typicons.briefcase,
                     color: Colors.white,
                     size: 22,
                   ),
@@ -760,7 +763,7 @@ class _MenuScreenState extends State<MenuScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF7B1FA2).withOpacity(0.08),
+                              color: const Color(0xFF0288D1).withOpacity(0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -769,7 +772,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                 const Icon(
                                   Typicons.th_large,
                                   size: 10,
-                                  color: Color(0xFF7B1FA2),
+                                  color: Color(0xFF0288D1),
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
@@ -777,7 +780,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                   style: const TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF7B1FA2),
+                                    color: Color(0xFF0288D1),
                                   ),
                                 ),
                               ],
@@ -801,7 +804,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   child: _buildActionButton(
                     icon: Typicons.th_list,
                     label: 'آیتم‌ها',
-                    color: _primaryBlue,
+                    color: _primaryPurple,
                     onTap: () => _goToItems(category),
                   ),
                 ),

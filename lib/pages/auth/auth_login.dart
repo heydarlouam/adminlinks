@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/drawer_menu.dart';
-import 'package:adminlinks/admin/register_screen.dart';
+import 'package:adminlinks/pages/global/drawer_menu.dart';
+import 'package:adminlinks/pages/auth/register_screen.dart';
 import 'package:adminlinks/data/datasources/local/role_local_storage.dart';
 import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/injection.dart';

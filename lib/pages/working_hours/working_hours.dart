@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 
 import 'package:adminlinks/core/models/working_hour_model.dart';

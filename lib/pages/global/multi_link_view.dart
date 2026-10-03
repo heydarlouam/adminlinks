@@ -1,6 +1,6 @@
 
 
-import 'package:adminlinks/admin/global/multi_links.dart';
+import 'package:adminlinks/pages/global/multi_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

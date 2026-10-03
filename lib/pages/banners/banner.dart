@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/global/multi_link_view.dart';
-import 'package:adminlinks/admin/global/multi_links.dart';
+import 'package:adminlinks/pages/global/multi_link_view.dart';
+import 'package:adminlinks/pages/global/multi_links.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/service/uplouad_arvan.dart';
+import 'package:adminlinks/pages/global/uplouad_arvan.dart';
 import 'package:adminlinks/core/models/banner_model.dart';
 import 'package:adminlinks/data/repositories/banner_repository.dart';
 import 'package:flutter/foundation.dart';

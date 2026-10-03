@@ -1,22 +1,22 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/CertificatesScreen.dart';
-import 'package:adminlinks/admin/auth_login.dart';
-import 'package:adminlinks/admin/banner.dart';
-import 'package:adminlinks/admin/card_bank.dart';
-import 'package:adminlinks/admin/dashboard.dart';
-import 'package:adminlinks/admin/link/links_screen.dart';
-import 'package:adminlinks/admin/menu_portfolio/Portfolio.dart';
-import 'package:adminlinks/admin/menu_portfolio/menu.dart';
-import 'package:adminlinks/admin/profile.dart';
+import 'package:adminlinks/pages/certificates/CertificatesScreen.dart';
+import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/banners/banner.dart';
+import 'package:adminlinks/pages/cards/card_bank.dart';
+import 'package:adminlinks/pages/dashboard/dashboard.dart';
+import 'package:adminlinks/pages/links/links_screen.dart';
+import 'package:adminlinks/pages/portfolio/Portfolio.dart';
+import 'package:adminlinks/pages/menu/menu.dart';
+import 'package:adminlinks/pages/profile/profile.dart';
 import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 
 import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/workinghours_appointments/appointments.dart';
-import 'package:adminlinks/admin/workinghours_appointments/working_hours.dart';
+import 'package:adminlinks/pages/appointments/appointments.dart';
+import 'package:adminlinks/pages/working_hours/working_hours.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

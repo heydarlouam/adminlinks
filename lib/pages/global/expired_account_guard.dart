@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
-import 'package:adminlinks/admin/global/open_url_stub.dart'
-    if (dart.library.html) 'package:adminlinks/admin/global/open_url_web.dart';
+import 'package:adminlinks/pages/global/open_url_stub.dart'
+    if (dart.library.html) 'package:adminlinks/pages/global/open_url_web.dart';
 import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
 import 'package:adminlinks/injection.dart';
 

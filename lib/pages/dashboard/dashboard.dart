@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:html' as html;
 import 'dart:js' as js;
 
-import 'package:adminlinks/admin/drawer_menu.dart';
+import 'package:adminlinks/pages/global/drawer_menu.dart';
 import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/role_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
@@ -11,7 +11,7 @@ import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 import 'package:adminlinks/data/repositories/user_repository.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/user_management.dart';
+import 'package:adminlinks/pages/users/user_management.dart';
 import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

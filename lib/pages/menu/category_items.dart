@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/app_bar.dart';
+import 'package:adminlinks/pages/global/app_bar.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/global/multi_link_view.dart';
-import 'package:adminlinks/admin/global/multi_links.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/multi_link_view.dart';
+import 'package:adminlinks/pages/global/multi_links.dart';
 
 import 'package:adminlinks/core/models/category_item_model.dart';
 import 'package:adminlinks/data/repositories/category_item_repository.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/service/pick_file.dart';
+import 'package:adminlinks/pages/global/pick_file.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

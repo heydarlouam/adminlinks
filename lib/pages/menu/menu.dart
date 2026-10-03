@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/menu_portfolio/category.dart';
-import 'package:adminlinks/admin/menu_portfolio/category_items.dart';
+import 'package:adminlinks/pages/menu/category.dart';
+import 'package:adminlinks/pages/menu/category_items.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/core/models/category_item_model.dart';
 import 'package:adminlinks/core/models/category_model.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
@@ -19,24 +19,24 @@ import 'package:fluttericon/typicons_icons.dart';
 
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
-class PortfolioScreen extends StatefulWidget {
+class MenuScreen extends StatefulWidget {
   final VoidCallback? onMenuPressed;
 
-  const PortfolioScreen({super.key, this.onMenuPressed});
+  const MenuScreen({super.key, this.onMenuPressed});
 
   @override
-  State<PortfolioScreen> createState() => _PortfolioScreenState();
+  State<MenuScreen> createState() => _MenuScreenState();
 }
 
-class _PortfolioScreenState extends State<PortfolioScreen> {
+class _MenuScreenState extends State<MenuScreen> {
   bool _isLoading = false;
   List<Map<String, dynamic>> _categories = [];
 
   // 📊 تعداد آیتم‌ها در هر دسته
   Map<String, int> _itemCounts = {};
 
-  static const Color _primaryPurple = Color(0xFF7B1FA2);
-  static const Color _darkPurple = Color(0xFF4A148C);
+  static const Color _primaryBlue = Color(0xFF0288D1);
+  static const Color _darkBlue = Color(0xFF01579B);
 
   @override
   void initState() {
@@ -45,13 +45,12 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-
     try {
+      setState(() => _isLoading = true);
       final categories = await getIt<CategoryRepository>()
           .getProfileCategories(
             profileId: getIt<UserLocalStorage>().userId,
-            type: 'portfolio',
+            type: 'menu',
           )
           .then((r) => r.fold((_) => <CategoryModel>[], (c) => c));
 
@@ -156,17 +155,17 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             heroImage: Container(
               height: 90,
               decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [_primaryPurple, _darkPurple]),
+                gradient: LinearGradient(colors: [_primaryBlue, _darkBlue]),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: const Center(
-                child: Icon(Typicons.briefcase, size: 48, color: Colors.white),
+                child: Icon(Typicons.menu, size: 48, color: Colors.white),
               ),
             ),
             pageTitle: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
-                'افزودن دسته‌بندی نمونه کار',
+                'افزودن دسته‌بندی منو',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
@@ -180,8 +179,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   sliver: SliverToBoxAdapter(
                     child: AddCategoryForm(
-                      hintText: 'مثال: پروژه‌های موبایل',
-                      primaryColor: _primaryPurple,
+                      hintText: 'مثال: غذاهای ایرانی',
+                      primaryColor: _primaryBlue,
                       onSave: (name) async {
                         await _createCategory(name);
                       },
@@ -204,7 +203,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           .createProfileCategory(
             profileId: getIt<UserLocalStorage>().userId,
             nameFa: name,
-            type: 'portfolio',
+            type: 'menu',
             isActive: true,
           );
 
@@ -268,7 +267,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             heroImage: Container(
               height: 90,
               decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [_primaryPurple, _darkPurple]),
+                gradient: LinearGradient(colors: [_primaryBlue, _darkBlue]),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: const Center(
@@ -278,7 +277,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
             pageTitle: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
-                'ویرایش دسته‌بندی نمونه کار',
+                'ویرایش دسته‌بندی منو',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
@@ -293,7 +292,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   sliver: SliverToBoxAdapter(
                     child: EditCategoryForm(
                       category: category,
-                      primaryColor: _primaryPurple,
+                      primaryColor: _primaryBlue,
                       onSave: (name, isActive) async {
                         await _updateCategory(category['id'], name, isActive);
                       },
@@ -383,7 +382,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         builder: (context) => CategoryItemsScreen(
           categoryId: category['id'],
           categoryName: category['name_fa'] ?? '',
-          type: 'portfolio',
+          type: 'menu',
         ),
       ),
     );
@@ -403,7 +402,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         tooltip: 'منو',
       ),
       title: const Text(
-        'نمونه کارها',
+        'منوها',
         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
       ),
       backgroundColor: Colors.transparent,
@@ -413,7 +412,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [_primaryPurple, _darkPurple],
+            colors: [_primaryBlue, _darkBlue],
           ),
         ),
       ),
@@ -456,13 +455,11 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         label: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [_primaryPurple, _darkPurple],
-            ),
+            gradient: const LinearGradient(colors: [_primaryBlue, _darkBlue]),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: _primaryPurple.withOpacity(0.4),
+                color: _primaryBlue.withOpacity(0.4),
                 blurRadius: 15,
                 offset: const Offset(0, 6),
               ),
@@ -494,7 +491,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Widget _buildEmptyState() {
     return RefreshIndicator(
       onRefresh: _loadData,
-      color: _primaryPurple,
+      color: _primaryBlue,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
@@ -507,18 +504,18 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 Container(
                   padding: const EdgeInsets.all(30),
                   decoration: BoxDecoration(
-                    color: _primaryPurple.withOpacity(0.1),
+                    color: _primaryBlue.withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Typicons.briefcase,
+                    Typicons.menu,
                     size: 60,
-                    color: _primaryPurple,
+                    color: _primaryBlue,
                   ),
                 ),
                 const SizedBox(height: 20),
                 const Text(
-                  'هنوز دسته‌بندی نمونه کاری نداری',
+                  'هنوز دسته‌بندی منویی نداری',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -550,7 +547,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
     return RefreshIndicator(
       onRefresh: _loadData,
-      color: _primaryPurple,
+      color: _primaryBlue,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -563,7 +560,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   icon: Typicons.th_list,
                   label: 'دسته‌بندی‌ها',
                   value: '${_categories.length}',
-                  color: _primaryPurple,
+                  color: _primaryBlue,
                 ),
               ),
               const SizedBox(width: 12),
@@ -585,7 +582,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   icon: Typicons.th_large,
                   label: 'کل آیتم‌ها',
                   value: '$totalItems',
-                  color: const Color(0xFF0288D1),
+                  color: const Color(0xFF7B1FA2),
                 ),
               ),
               const SizedBox(width: 12),
@@ -696,13 +693,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: isActive
-                          ? [_primaryPurple, _darkPurple]
+                          ? [_primaryBlue, _darkBlue]
                           : [Colors.grey.shade400, Colors.grey.shade600],
                     ),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Icon(
-                    Typicons.briefcase,
+                    Typicons.menu,
                     color: Colors.white,
                     size: 22,
                   ),
@@ -763,7 +760,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0288D1).withOpacity(0.08),
+                              color: const Color(0xFF7B1FA2).withOpacity(0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -772,7 +769,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                 const Icon(
                                   Typicons.th_large,
                                   size: 10,
-                                  color: Color(0xFF0288D1),
+                                  color: Color(0xFF7B1FA2),
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
@@ -780,7 +777,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                   style: const TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF0288D1),
+                                    color: Color(0xFF7B1FA2),
                                   ),
                                 ),
                               ],
@@ -804,7 +801,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   child: _buildActionButton(
                     icon: Typicons.th_list,
                     label: 'آیتم‌ها',
-                    color: _primaryPurple,
+                    color: _primaryBlue,
                     onTap: () => _goToItems(category),
                   ),
                 ),

@@ -1,6 +1,6 @@
-import 'package:adminlinks/admin/auth_login.dart';
+import 'package:adminlinks/pages/auth/auth_login.dart';
 
-import 'package:adminlinks/admin/drawer_menu.dart';
+import 'package:adminlinks/pages/global/drawer_menu.dart';
 
 import 'package:adminlinks/data/datasources/local/prefs_holder.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';

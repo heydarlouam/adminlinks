@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/link/address/address.dart';
+import 'package:adminlinks/pages/links/address.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/core/models/link_catalog_model.dart';
 import 'package:adminlinks/core/models/link_model.dart';
 import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
@@ -12,7 +12,7 @@ import 'package:adminlinks/data/repositories/category_repository.dart';
 import 'package:adminlinks/data/repositories/link_repository.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/service/uplouad_arvan.dart';
+import 'package:adminlinks/pages/global/uplouad_arvan.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

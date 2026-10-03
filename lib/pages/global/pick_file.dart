@@ -1,7 +1,7 @@
 import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/service/uplouad_arvan.dart';
+import 'package:adminlinks/pages/global/uplouad_arvan.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

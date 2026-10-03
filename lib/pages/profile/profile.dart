@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:adminlinks/admin/auth_login.dart';
-import 'package:adminlinks/admin/drawer_menu.dart';
+import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/global/drawer_menu.dart';
 
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 
 import 'package:adminlinks/core/models/user_model.dart';
@@ -12,7 +12,7 @@ import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/data/repositories/user_repository.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:adminlinks/admin/service/uplouad_appwrite.dart';
+import 'package:adminlinks/pages/global/uplouad_appwrite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

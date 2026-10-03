@@ -1,4 +1,4 @@
-import 'package:adminlinks/admin/auth_login.dart';
+import 'package:adminlinks/pages/auth/auth_login.dart';
 
 import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/injection.dart';

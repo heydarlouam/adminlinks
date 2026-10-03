@@ -3,9 +3,9 @@
 // import 'dart:typed_data';
 // import 'dart:html' as html;
 // import 'dart:js' as js;
-// import 'package:adminlinks/admin/auth_login.dart';
-// import 'package:adminlinks/admin/dashboard.dart';
-// import 'package:adminlinks/admin/service/offline.dart';
+// import 'package:adminlinks/pages/auth/auth_login.dart';
+// import 'package:adminlinks/pages/dashboard/dashboard.dart';
+// import 'package:adminlinks/pages/service/offline.dart';
 // import 'package:flutter/foundation.dart';
 // import 'package:flutter/material.dart';
 // import 'package:flutter/services.dart';

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:adminlinks/admin/global/expired_account_guard.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/core/models/bank_card_model.dart';
 import 'package:adminlinks/core/models/bank_card_model.dart';
 import 'package:adminlinks/core/models/link_catalog_model.dart';
