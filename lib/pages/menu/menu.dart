@@ -1,19 +1,16 @@
 import 'dart:async';
 
+import 'package:adminlinks/pages/menu/bloc/menu_bloc.dart';
+import 'package:adminlinks/pages/menu/bloc/menu_event.dart';
+import 'package:adminlinks/pages/menu/bloc/menu_state.dart';
 import 'package:adminlinks/pages/menu/category.dart';
 import 'package:adminlinks/pages/menu/category_items.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/core/models/category_item_model.dart';
-import 'package:adminlinks/core/models/category_model.dart';
-import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-import 'package:adminlinks/data/repositories/category_item_repository.dart';
-import 'package:adminlinks/data/repositories/category_repository.dart';
-import 'package:adminlinks/injection.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -29,11 +26,7 @@ class MenuScreen extends StatefulWidget {
 }
 
 class _MenuScreenState extends State<MenuScreen> {
-  bool _isLoading = false;
-  List<Map<String, dynamic>> _categories = [];
-
-  // 📊 تعداد آیتم‌ها در هر دسته
-  Map<String, int> _itemCounts = {};
+  late final MenuBloc _bloc;
 
   static const Color _primaryBlue = Color(0xFF0288D1);
   static const Color _darkBlue = Color(0xFF01579B);
@@ -41,43 +34,14 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _bloc = context.read<MenuBloc>();
+    _bloc.add(const MenuLoadRequested());
   }
 
-  Future<void> _loadData() async {
-    try {
-      setState(() => _isLoading = true);
-      final categories = await getIt<CategoryRepository>()
-          .getProfileCategories(
-            profileId: getIt<UserLocalStorage>().userId,
-            type: 'menu',
-          )
-          .then((r) => r.fold((_) => <CategoryModel>[], (c) => c));
-
-      // 📊 بارگذاری تعداد آیتم‌های هر دسته
-      final Map<String, int> counts = {};
-      for (final cat in categories) {
-        try {
-          final items = await getIt<CategoryItemRepository>()
-              .getCategoryItems(cat.id)
-              .then((r) => r.fold((_) => <CategoryItemModel>[], (i) => i));
-          counts[cat.id] = items.length;
-        } catch (_) {
-          counts[cat.id] = 0;
-        }
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _categories = categories.map((c) => c.toMap()).toList();
-        _itemCounts = counts;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   void _showSuccessSnackbar(String message) {
@@ -182,7 +146,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       hintText: 'مثال: غذاهای ایرانی',
                       primaryColor: _primaryBlue,
                       onSave: (name) async {
-                        await _createCategory(name);
+                        _bloc.add(MenuCategoryCreated(name: name));
                       },
                     ),
                   ),
@@ -193,41 +157,6 @@ class _MenuScreenState extends State<MenuScreen> {
         ];
       },
     );
-  }
-
-  Future<void> _createCategory(String name) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final newCategory = await getIt<CategoryRepository>()
-          .createProfileCategory(
-            profileId: getIt<UserLocalStorage>().userId,
-            nameFa: name,
-            type: 'menu',
-            isActive: true,
-          );
-
-      if (!mounted) return;
-
-      newCategory.fold(
-        (_) {
-          setState(() => _isLoading = false);
-          _showErrorSnackbar('خطا در افزودن دسته‌بندی');
-        },
-        (cat) {
-          setState(() {
-            _categories.add(cat.toMap());
-            _itemCounts[cat.id] = 0;
-            _isLoading = false;
-          });
-          _showSuccessSnackbar('دسته‌بندی با موفقیت اضافه شد');
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
   }
 
   // ============================================================
@@ -294,10 +223,18 @@ class _MenuScreenState extends State<MenuScreen> {
                       category: category,
                       primaryColor: _primaryBlue,
                       onSave: (name, isActive) async {
-                        await _updateCategory(category['id'], name, isActive);
+                        _bloc.add(
+                          MenuCategoryUpdated(
+                            documentId: category['id'],
+                            name: name,
+                            isActive: isActive,
+                          ),
+                        );
                       },
                       onDelete: () async {
-                        await _deleteCategory(category['id']);
+                        _bloc.add(
+                          MenuCategoryDeleted(documentId: category['id']),
+                        );
                       },
                     ),
                   ),
@@ -308,71 +245,6 @@ class _MenuScreenState extends State<MenuScreen> {
         ];
       },
     );
-  }
-
-  Future<void> _updateCategory(
-    String documentId,
-    String name,
-    bool isActive,
-  ) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<CategoryRepository>().updateProfileCategory(
-        documentId: documentId,
-        nameFa: name,
-        isActive: isActive,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          final index = _categories.indexWhere((c) => c['id'] == documentId);
-          if (index != -1) {
-            _categories[index]['name_fa'] = name;
-            _categories[index]['is_active'] = isActive;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('دسته‌بندی با موفقیت ویرایش شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش دسته‌بندی');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _deleteCategory(String documentId) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<CategoryRepository>().deleteProfileCategory(
-        documentId,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          _categories.removeWhere((c) => c['id'] == documentId);
-          _itemCounts.remove(documentId);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('دسته‌بندی با موفقیت حذف شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف دسته‌بندی');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
   }
 
   void _goToItems(Map<String, dynamic> category) async {
@@ -387,7 +259,7 @@ class _MenuScreenState extends State<MenuScreen> {
       ),
     );
     // 🔄 بعد از برگشت، تعداد آیتم‌ها رو دوباره بگیر
-    _loadData();
+    _bloc.add(const MenuLoadRequested());
   }
 
   // ============================================================
@@ -425,7 +297,7 @@ class _MenuScreenState extends State<MenuScreen> {
           ),
           child: IconButton(
             icon: const Icon(Typicons.arrows_cw, size: 20),
-            onPressed: _loadData,
+            onPressed: () => _bloc.add(const MenuLoadRequested()),
             tooltip: 'به‌روزرسانی',
           ),
         ),
@@ -442,11 +314,25 @@ class _MenuScreenState extends State<MenuScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _categories.isEmpty
-          ? _buildEmptyState()
-          : _buildCategoriesList(),
+      body: BlocConsumer<MenuBloc, MenuState>(
+        listener: (context, state) {
+          final message = state.message;
+          if (message == null) return;
+          if (state.status == MenuStatus.failure) {
+            _showErrorSnackbar(message);
+          } else {
+            _showSuccessSnackbar(message);
+          }
+        },
+        builder: (context, state) {
+          if (state.status == MenuStatus.loading && state.categories.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return state.categories.isEmpty
+              ? _buildEmptyState()
+              : _buildCategoriesList();
+        },
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddCategoryBottomSheet,
         backgroundColor: Colors.transparent,
@@ -490,7 +376,9 @@ class _MenuScreenState extends State<MenuScreen> {
   // ============================================================
   Widget _buildEmptyState() {
     return RefreshIndicator(
-      onRefresh: _loadData,
+      onRefresh: () async {
+        _bloc.add(const MenuLoadRequested());
+      },
       color: _primaryBlue,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -539,14 +427,17 @@ class _MenuScreenState extends State<MenuScreen> {
   // 📋 لیست دسته‌بندی‌ها
   // ============================================================
   Widget _buildCategoriesList() {
-    final activeCount = _categories.where((c) => c['is_active'] == true).length;
-    final totalItems = _itemCounts.values.fold<int>(
+    final categories = _bloc.state.categories;
+    final activeCount = categories.where((c) => c['is_active'] == true).length;
+    final totalItems = _bloc.state.itemCounts.values.fold<int>(
       0,
       (sum, count) => sum + count,
     );
 
     return RefreshIndicator(
-      onRefresh: _loadData,
+      onRefresh: () async {
+        _bloc.add(const MenuLoadRequested());
+      },
       color: _primaryBlue,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -559,7 +450,7 @@ class _MenuScreenState extends State<MenuScreen> {
                 child: _buildStatCard(
                   icon: Typicons.th_list,
                   label: 'دسته‌بندی‌ها',
-                  value: '${_categories.length}',
+                  value: '${categories.length}',
                   color: _primaryBlue,
                 ),
               ),
@@ -592,7 +483,7 @@ class _MenuScreenState extends State<MenuScreen> {
           const SizedBox(height: 16),
 
           // 📋 لیست
-          ..._categories.map((c) => _buildCategoryCard(c)),
+          ...categories.map((c) => _buildCategoryCard(c)),
         ],
       ),
     );
@@ -660,7 +551,7 @@ class _MenuScreenState extends State<MenuScreen> {
   Widget _buildCategoryCard(Map<String, dynamic> category) {
     final isActive = category['is_active'] == true;
     final categoryId = category['id']?.toString() ?? '';
-    final itemCount = _itemCounts[categoryId] ?? 0;
+    final itemCount = _bloc.state.itemCounts[categoryId] ?? 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
