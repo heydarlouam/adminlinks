@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:fluttericon/typicons_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onMenuPressed;
@@ -250,27 +251,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
     if (ExpiredAccountGuard.blockIfExpired(context)) return;
 
-    showModalBottomSheet(
+    EditFieldBottomSheet.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => EditFieldBottomSheet(
-        fieldKey: fieldKey,
-        label: label,
-        currentValue: currentValue,
-        icon: icon,
-        keyboardType: keyboardType,
-        maxLines: maxLines,
-        maxLength: maxLength,
-        hintText: hintText,
-        isSwitch: isSwitch,
-        switchValue: switchValue,
-        chipOptions: chipOptions,
-        selectedChips: selectedChips,
-        isMultiSelectChip: isMultiSelectChip,
-        chipDisplayName: _getFontDisplayName,
-        onSave: _updateSingleField,
-      ),
+      fieldKey: fieldKey,
+      label: label,
+      currentValue: currentValue,
+      icon: icon,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      maxLength: maxLength,
+      hintText: hintText,
+      isSwitch: isSwitch,
+      switchValue: switchValue,
+      chipOptions: chipOptions,
+      selectedChips: selectedChips,
+      isMultiSelectChip: isMultiSelectChip,
+      chipDisplayName: _getFontDisplayName,
+      onSave: _updateSingleField,
     );
   }
 
@@ -1247,6 +1244,112 @@ class EditFieldBottomSheet extends StatefulWidget {
     required this.onSave,
   });
 
+  /// باز کردن باتم‌شیت ویرایش فیلد با WoltModalSheet.
+  ///
+  /// از WoltModalSheet استفاده می‌کند (مانند کارت بانکی) تا هنگام باز شدن
+  /// کیبورد، باتم‌شیت بالای کیبورد قرار بگیرد و فیلدها قابل مشاهده بمانند.
+  static void show({
+    required BuildContext context,
+    required String fieldKey,
+    required String label,
+    required String currentValue,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
+    int? maxLength,
+    String? hintText,
+    bool isSwitch = false,
+    bool switchValue = false,
+    List<String>? chipOptions,
+    List<String>? selectedChips,
+    bool isMultiSelectChip = false,
+    String Function(String value)? chipDisplayName,
+    required Future<void> Function(String fieldKey, dynamic newValue) onSave,
+  }) {
+    WoltModalSheet.show<void>(
+      context: context,
+      modalTypeBuilder: (context) {
+        final width = MediaQuery.sizeOf(context).width;
+        if (width < 524) {
+          return const WoltBottomSheetType().copyWith(
+            showDragHandle: true,
+            barrierDismissible: true,
+            forceMaxHeight: false,
+            shapeBorder: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+          );
+        } else {
+          return const WoltDialogType().copyWith(
+            barrierDismissible: true,
+            forceMaxHeight: false,
+            shapeBorder: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(28)),
+            ),
+          );
+        }
+      },
+      pageListBuilder: (modalSheetContext) {
+        return [
+          SliverWoltModalSheetPage(
+            resizeToAvoidBottomInset: true,
+            heroImage: Container(
+              height: 90,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF00796B), Color(0xFF004D40)],
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Center(child: Icon(icon, size: 44, color: Colors.white)),
+            ),
+            pageTitle: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Text(
+                'ویرایش $label',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            trailingNavBarWidget: IconButton(
+              icon: const Icon(Icons.close, color: Colors.grey),
+              onPressed: () => Navigator.of(modalSheetContext).pop(),
+            ),
+            mainContentSliversBuilder: (context) {
+              return [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  sliver: SliverToBoxAdapter(
+                    child: EditFieldBottomSheet(
+                      fieldKey: fieldKey,
+                      label: label,
+                      currentValue: currentValue,
+                      icon: icon,
+                      keyboardType: keyboardType,
+                      maxLines: maxLines,
+                      maxLength: maxLength,
+                      hintText: hintText,
+                      isSwitch: isSwitch,
+                      switchValue: switchValue,
+                      chipOptions: chipOptions,
+                      selectedChips: selectedChips,
+                      isMultiSelectChip: isMultiSelectChip,
+                      chipDisplayName: chipDisplayName,
+                      onSave: onSave,
+                    ),
+                  ),
+                ),
+              ];
+            },
+          ),
+        ];
+      },
+    );
+  }
+
   @override
   State<EditFieldBottomSheet> createState() => _EditFieldBottomSheetState();
 }
@@ -1339,44 +1442,24 @@ class _EditFieldBottomSheetState extends State<EditFieldBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'ویرایش ${widget.label}',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-                textDirection: TextDirection.rtl,
-              ),
-              const SizedBox(height: 16),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.isSwitch)
+            _buildSwitchField()
+          else if (_isSingleChip)
+            _buildSingleChipField()
+          else if (_isMultiChip)
+            _buildMultiChipField()
+          else
+            _buildTextField(),
 
-              if (widget.isSwitch)
-                _buildSwitchField()
-              else if (_isSingleChip)
-                _buildSingleChipField()
-              else if (_isMultiChip)
-                _buildMultiChipField()
-              else
-                _buildTextField(),
-
-              const SizedBox(height: 16),
-              _buildActionButtons(),
-              const SizedBox(height: 12),
-            ],
-          ),
-        ),
+          const SizedBox(height: 16),
+          _buildActionButtons(),
+        ],
       ),
     );
   }

@@ -1004,7 +1004,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'مدیریت دسترسی‌های کاربران (page_type)',
+                    'مدیریت دسترسی‌های کاربران',
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
