@@ -4,8 +4,13 @@ import 'dart:html' as html;
 import 'dart:js' as js;
 
 import 'package:adminlinks/admin/drawer_menu.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/role_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/data/repositories/user_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/user_management.dart';
 import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
@@ -41,14 +46,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _checkDecoder();
     // 🔒 همگام‌سازی اولیه با قفل منو + شیمر
-    _refreshWithLock();
+    // ⚠️ حتماً پس از اتمام build اولیه اجرا شود؛ در غیر این صورت
+    // تغییر profileSyncingNotifier باعث می‌شود MainScreen (که در حال
+    // build کردن همین ویجت است) در حین build صدا بزند setState را.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshWithLock();
+    });
   }
 
   // ============================================================
   // 🔄 همگام‌سازی expire_date و page_type با پنل کاربر
   // ============================================================
   Future<void> _refreshProfileFromPanel() async {
-    final ok = await AppwriteService.refreshProfileFromPanel();
+    final result = await getIt<UserRepository>().refreshProfileFromPanel();
+    final ok = result.isRight();
 
     if (!mounted) return;
 
@@ -265,9 +276,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required double expiryProgress,
     required bool hasDomain,
   }) {
-    final fullName = SharedPrefManager.userFullName;
-    final brandName = SharedPrefManager.userBrandName;
-    final logoUrl = SharedPrefManager.userLogoUrl;
+    final user = getIt<UserLocalStorage>();
+    final fullName = user.userFullName;
+    final brandName = user.userBrandName;
+    final logoUrl = user.userLogoUrl;
     final initials = fullName.isNotEmpty
         ? fullName.trim().split(' ').take(2).map((e) => e[0]).join()
         : '?';
@@ -385,7 +397,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 12),
 
         // ⏰ کارت انقضا
-        if (SharedPrefManager.userExpireDate.isNotEmpty)
+        if (user.userExpireDate.isNotEmpty)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -511,7 +523,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _buildInfoTile(
                       icon: Typicons.link,
                       label: 'آدرس صفحه',
-                      value: SharedPrefManager.userPathUrl,
+                      value: user.userPathUrl,
                       color: const Color(0xFF3949AB),
                     ),
                   ),
@@ -520,7 +532,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _buildInfoTile(
                       icon: Typicons.eye,
                       label: 'بازدید',
-                      value: '${SharedPrefManager.userVisit}',
+                      value: '${user.userVisit}',
                       color: const Color(0xFF00897B),
                     ),
                   ),
@@ -533,7 +545,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _buildInfoTile(
                       icon: Typicons.phone_outline,
                       label: 'شماره تماس',
-                      value: SharedPrefManager.userPhone,
+                      value: user.userPhone,
                       color: const Color(0xFFF57C00),
                     ),
                   ),
@@ -542,9 +554,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _buildInfoTile(
                       icon: Typicons.globe,
                       label: 'دامنه',
-                      value: hasDomain
-                          ? SharedPrefManager.userDomainUrl
-                          : 'ثبت نشده',
+                      value: hasDomain ? user.userDomainUrl : 'ثبت نشده',
                       color: hasDomain ? const Color(0xFF7B1FA2) : Colors.grey,
                     ),
                   ),
@@ -1012,13 +1022,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // ============================================================
   @override
   Widget build(BuildContext context) {
-    final expireStatus = SharedPrefManager.expireStatusText;
-    final expireColor = SharedPrefManager.expireColor;
-    final formattedDate = SharedPrefManager.expireDateFormatted;
-    final remainingDays = SharedPrefManager.remainingDays ?? -1;
-    final expiryProgress = SharedPrefManager.expiryProgress;
+    final expiry = getIt<ExpiryLocalStorage>();
+    final expireStatus = expiry.expireStatusText;
+    final expireColor = expiry.expireColor;
+    final formattedDate = expiry.expireDateFormatted;
+    final remainingDays = expiry.remainingDays ?? -1;
+    final expiryProgress = expiry.expiryProgress;
 
-    final hasDomain = SharedPrefManager.userDomainUrl.isNotEmpty;
+    final user = getIt<UserLocalStorage>();
+    final hasDomain = user.userDomainUrl.isNotEmpty;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
@@ -1044,7 +1056,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
 
                   // 🧑‍💼 بخش مدیریت کاربران (فقط ادمین)
-                  if (SharedPrefManager.isAdmin) ...[
+                  if (getIt<RoleLocalStorage>().isAdmin) ...[
                     const SizedBox(height: 16),
                     _buildUserManagementSection(),
                   ],

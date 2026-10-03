@@ -2,7 +2,10 @@ import 'package:adminlinks/admin/auth_login.dart';
 
 import 'package:adminlinks/admin/drawer_menu.dart';
 
-import 'package:adminlinks/admin/service/offline.dart';
+import 'package:adminlinks/data/datasources/local/prefs_holder.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,8 +26,12 @@ void main() async {
     yield LicenseEntryWithLineBreaks(['dummy'], '');
   });
 
-  await SharedPrefManager.init();
-  // ❌ AppwriteService.init() رو حذف کن
+  await PrefsHolder.init();
+
+  // ✅ مقداردهیِ کانتینرِ وابستگی‌ها (get_it + injectable)
+  // پس از Supabase و SharedPreferences انجام می‌شود چون NetworkClient
+  // و LocalDataSource به آن‌ها وابسته‌اند.
+  await configureDependencies();
 
   runApp(const MyApp());
 }
@@ -46,7 +53,7 @@ class MyApp extends StatelessWidget {
       builder: (context, child) {
         return Directionality(textDirection: TextDirection.rtl, child: child!);
       },
-      home: SharedPrefManager.isLoggedIn
+      home: getIt<UserLocalStorage>().isLoggedIn
           ? const MainScreen()
           : const AuthScreen(),
     );

@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:adminlinks/admin/drawer_menu.dart';
 import 'package:adminlinks/admin/register_screen.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/role_local_storage.dart';
+import 'package:adminlinks/data/repositories/auth_repository.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -159,91 +160,57 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
     setState(() => _isLoading = true);
 
-    try {
-      await AppwriteService.signInWithEmail(email: email, password: password);
-      final profile = await AppwriteService.getMyProfile();
+    final authRepository = getIt<AuthRepository>();
 
-      if (profile == null) {
-        await AppwriteService.signOut();
-        throw Exception('پروفایلی برای این کاربر یافت نشد');
-      }
+    final result = await authRepository.signInWithEmail(
+      email: email,
+      password: password,
+    );
 
-      // ✅ ذخیره remember me
-      final prefs = await SharedPreferences.getInstance();
-      if (_rememberMe) {
-        await prefs.setString('saved_email', email);
-        await prefs.setBool('remember_me', true);
-      } else {
-        await prefs.remove('saved_email');
-        await prefs.setBool('remember_me', false);
-      }
-
-      // ... بقیه‌ی منطق ذخیره‌ی session (همون کد قبلی)
-      final pageTypeStr = profile['page_type']?.toString() ?? '';
-      final pageTypeList = pageTypeStr
-          .split(',')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-
-      String fontValue = 'vazir';
-      final fontsRaw = profile['fonts'];
-      if (fontsRaw is String && fontsRaw.isNotEmpty) {
-        fontValue = fontsRaw.split(',').first.trim();
-      } else if (fontsRaw is List && fontsRaw.isNotEmpty) {
-        fontValue = fontsRaw.first.toString();
-      }
-
-      await SharedPrefManager.saveUserSession(
-        userId: profile['id']?.toString() ?? '',
-        email: email,
-        fullName: profile['fullname']?.toString() ?? '',
-        phone: profile['phone']?.toString() ?? '',
-        pathUrl: profile['path_url']?.toString() ?? '',
-        documentId: profile['id']?.toString() ?? '',
-        brandName: profile['brand_name']?.toString() ?? '',
-        logoUrl: profile['logo_url']?.toString() ?? '',
-        bio: profile['bio']?.toString() ?? '',
-        domainUrl: profile['domain_url']?.toString() ?? '',
-        font: fontValue,
-        pageType: pageTypeList,
-        visit: profile['visit'] is int
-            ? profile['visit']
-            : int.tryParse(profile['visit']?.toString() ?? '0') ?? 0,
-        changeLogoColor: profile['change_logo_color'] == true,
-        saveContact: profile['save_contact'] == true,
-        viewPhoneNumber: profile['view_phone_number'] == true,
-        expireDate: profile['expire_date']?.toString() ?? '',
-        createdAt: profile['created_at']?.toString() ?? '',
-      );
-
-      // 🧑‍💼 ذخیره نقش کاربر (admin / user) از app_metadata
-      final role =
-          Supabase.instance.client.auth.currentUser?.appMetadata['role']
-              ?.toString() ??
-          'user';
-      await SharedPrefManager.setUserRole(role);
-      print('🧑‍💼 LOGIN: role saved = $role');
-
-      // 📦 تنظیمات فضای ابری (Arvan) در داشبورد و از طریق
-      // `refreshProfileFromPanel` در SharedPrefManager ذخیره می‌شوند.
-      TextInput.finishAutofillContext();
-      setState(() => _isLoading = false);
-      _showSnackbar('موفقیت', 'ورود با موفقیت انجام شد');
-
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const MainScreen()),
+    await result.fold(
+      (failure) async {
+        setState(() => _isLoading = false);
+        _showSnackbar(
+          'خطا',
+          failure.message.isNotEmpty
+              ? failure.message
+              : 'ایمیل یا رمز عبور اشتباه است',
+          isError: true,
         );
-      }
-    } on AuthException catch (e) {
-      setState(() => _isLoading = false);
-      _showSnackbar('خطا', 'ایمیل یا رمز عبور اشتباه است', isError: true);
-    } catch (e) {
-      setState(() => _isLoading = false);
-      _showSnackbar('خطا', 'خطا در ورود: $e', isError: true);
-    }
+      },
+      (_) async {
+        // ✅ ذخیره remember me
+        final prefs = await SharedPreferences.getInstance();
+        if (_rememberMe) {
+          await prefs.setString('saved_email', email);
+          await prefs.setBool('remember_me', true);
+        } else {
+          await prefs.remove('saved_email');
+          await prefs.setBool('remember_me', false);
+        }
+
+        // 🧑‍💼 ذخیره نقش کاربر (admin / user) از app_metadata
+        final role =
+            Supabase.instance.client.auth.currentUser?.appMetadata['role']
+                ?.toString() ??
+            'user';
+        await getIt<RoleLocalStorage>().setUserRole(role);
+        print('🧑‍💼 LOGIN: role saved = $role');
+
+        // 📦 تنظیمات فضای ابری (Arvan) در داشبورد و از طریق
+        // `refreshProfileFromPanel` در حافظهٔ محلی ذخیره می‌شوند.
+        TextInput.finishAutofillContext();
+        setState(() => _isLoading = false);
+        _showSnackbar('موفقیت', 'ورود با موفقیت انجام شد');
+
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const MainScreen()),
+          );
+        }
+      },
+    );
   }
 
   void _showSnackbar(String title, String message, {bool isError = false}) {

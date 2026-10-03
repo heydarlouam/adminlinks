@@ -3,8 +3,15 @@ import 'dart:async';
 import 'package:adminlinks/admin/link/address/address.dart';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/core/models/link_catalog_model.dart';
+import 'package:adminlinks/core/models/link_model.dart';
+import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+import 'package:adminlinks/data/repositories/category_repository.dart';
+import 'package:adminlinks/data/repositories/link_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -74,19 +81,21 @@ class _LinksScreenState extends State<LinksScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final links = await AppwriteService.getProfileLinks(
-        SharedPrefManager.userId,
-      );
+      final links = await getIt<LinkRepository>()
+          .getProfileLinks(getIt<UserLocalStorage>().userId)
+          .then((r) => r.fold((_) => <LinkModel>[], (l) => l));
 
       final allCategories = <Map<String, dynamic>>[];
       for (final type in _types) {
-        final cats = await AppwriteService.getCategoriesByType(type);
-        allCategories.addAll(cats);
+        final cats = await getIt<CategoryRepository>()
+            .getCategoriesByType(type)
+            .then((r) => r.fold((_) => <LinkCatalogModel>[], (c) => c));
+        allCategories.addAll(cats.map((c) => c.toMap()));
       }
 
       if (!mounted) return;
       setState(() {
-        _userLinks = links;
+        _userLinks = links.map((l) => l.toMap()).toList();
         _categories = allCategories;
         _isLoading = false;
       });
@@ -144,9 +153,10 @@ class _LinksScreenState extends State<LinksScreen> {
   }
 
   // 🛡 دسترسی‌ها بر اساس page_type
-  bool get _canAccessLink => SharedPrefManager.canAccessLink;
-  bool get _canAccessAddress => SharedPrefManager.canAccessAddress;
-  bool get _canAccessDedicatedLink => SharedPrefManager.canAccessDedicatedLink;
+  bool get _canAccessLink => getIt<AccessLocalStorage>().canAccessLink;
+  bool get _canAccessAddress => getIt<AccessLocalStorage>().canAccessAddress;
+  bool get _canAccessDedicatedLink =>
+      getIt<AccessLocalStorage>().canAccessDedicatedLink;
 
   /// 🛡 دسترسی لازم برای نوع لینک:
   /// - custom (لینک اختصاصی) → dedicatedlink
@@ -577,7 +587,7 @@ class _LinksScreenState extends State<LinksScreen> {
                                   required String iconUrl,
                                 }) async {
                                   await _createLink(
-                                    profileId: SharedPrefManager.userId,
+                                    profileId: getIt<UserLocalStorage>().userId,
                                     iconUrl: iconUrl,
                                     nameFa: nameFa,
                                     linkUrl: linkUrl,
@@ -599,7 +609,7 @@ class _LinksScreenState extends State<LinksScreen> {
                                   required String iconUrl,
                                 }) async {
                                   await _createLink(
-                                    profileId: SharedPrefManager.userId,
+                                    profileId: getIt<UserLocalStorage>().userId,
                                     iconUrl: iconUrl,
                                     nameFa: nameFa,
                                     linkUrl: linkUrl,
@@ -778,17 +788,7 @@ class _LinksScreenState extends State<LinksScreen> {
 
   Future<bool> _checkArvanConfig() async {
     try {
-      final accessKey = SharedPrefManager.arvanAccessKey;
-      final secretKey = SharedPrefManager.arvanSecretKey;
-      final bucket = SharedPrefManager.arvanBucket;
-      final region = SharedPrefManager.arvanRegion;
-      final endpoint = SharedPrefManager.arvanEndpoint;
-
-      return accessKey.isNotEmpty &&
-          secretKey.isNotEmpty &&
-          bucket.isNotEmpty &&
-          region.isNotEmpty &&
-          endpoint.isNotEmpty;
+      return getIt<ArvanLocalStorage>().hasConfig;
     } catch (e) {
       return false;
     }
@@ -810,7 +810,7 @@ class _LinksScreenState extends State<LinksScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final newLink = await AppwriteService.createProfileLink(
+      final newLink = await getIt<LinkRepository>().createProfileLink(
         profileId: profileId,
         iconUrl: iconUrl,
         nameFa: nameFa,
@@ -818,18 +818,21 @@ class _LinksScreenState extends State<LinksScreen> {
         type: type,
       );
 
-      if (newLink != null) {
-        if (!mounted) return;
-        setState(() {
-          _userLinks.add(newLink);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('لینک با موفقیت اضافه شد');
-      } else {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در افزودن لینک');
-      }
+      newLink.fold(
+        (_) {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          _showErrorSnackbar('خطا در افزودن لینک');
+        },
+        (link) {
+          if (!mounted) return;
+          setState(() {
+            _userLinks.add(link.toMap());
+            _isLoading = false;
+          });
+          _showSuccessSnackbar('لینک با موفقیت اضافه شد');
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -856,12 +859,12 @@ class _LinksScreenState extends State<LinksScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.updateProfileLink(
+      final success = (await getIt<LinkRepository>().updateProfileLink(
         documentId: documentId,
         nameFa: nameFa,
         linkUrl: linkUrl,
         iconUrl: iconUrl,
-      );
+      )).isRight();
 
       if (success) {
         if (!mounted) return;
@@ -903,7 +906,9 @@ class _LinksScreenState extends State<LinksScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.deleteProfileLink(documentId);
+      final success = (await getIt<LinkRepository>().deleteProfileLink(
+        documentId,
+      )).isRight();
 
       if (success) {
         if (!mounted) return;

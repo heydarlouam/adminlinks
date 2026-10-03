@@ -4,8 +4,14 @@ import 'package:adminlinks/admin/auth_login.dart';
 import 'package:adminlinks/admin/drawer_menu.dart';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/core/models/user_model.dart';
+import 'package:adminlinks/data/datasources/local/local_storage_data_source.dart';
+import 'package:adminlinks/data/repositories/auth_repository.dart';
+import 'package:adminlinks/data/repositories/user_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/service/uplouad_appwrite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -64,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _checkLoginStatus() {
     setState(() {
-      _isLoggedIn = SharedPrefManager.isLoggedIn;
+      _isLoggedIn = getIt<UserLocalStorage>().isLoggedIn;
       if (_isLoggedIn) {
         _loadUserData();
       }
@@ -72,23 +78,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _loadUserData() {
+    final user = getIt<UserLocalStorage>();
     setState(() {
-      _userFullName = SharedPrefManager.userFullName;
-      _userBrandName = SharedPrefManager.userBrandName;
-      _userPhone = SharedPrefManager.userPhone;
-      _userPathUrl = SharedPrefManager.userPathUrl;
-      _userLogoUrl = SharedPrefManager.userLogoUrl;
-      _userBio = SharedPrefManager.userBio;
-      _userDomainUrl = SharedPrefManager.userDomainUrl;
-      _userFont = SharedPrefManager.userFont;
-      _userPageType = SharedPrefManager.userPageType;
-      _userVisit = SharedPrefManager.userVisit;
-      _userChangeLogoColor = SharedPrefManager.userChangeLogoColor;
-      _userSaveContact = SharedPrefManager.userSaveContact;
-      _userViewPhoneNumber = SharedPrefManager.userViewPhoneNumber;
-      _userExpireDate = SharedPrefManager.userExpireDate;
-      _userCreatedAt = SharedPrefManager.userCreatedAt?.toIso8601String() ?? '';
-      _documentId = SharedPrefManager.documentId;
+      _userFullName = user.userFullName;
+      _userBrandName = user.userBrandName;
+      _userPhone = user.userPhone;
+      _userPathUrl = user.userPathUrl;
+      _userLogoUrl = user.userLogoUrl;
+      _userBio = user.userBio;
+      _userDomainUrl = user.userDomainUrl;
+      _userFont = user.userFont;
+      _userPageType = user.userPageType;
+      _userVisit = user.userVisit;
+      _userChangeLogoColor = user.userChangeLogoColor;
+      _userSaveContact = user.userSaveContact;
+      _userViewPhoneNumber = user.userViewPhoneNumber;
+      _userExpireDate = user.userExpireDate;
+      _userCreatedAt = user.userCreatedAt;
+      _documentId = user.documentId;
     });
   }
 
@@ -96,50 +103,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       print('🔍 _refreshUserData: START');
 
-      final user = await AppwriteService.findUserByPathUrl(
-        SharedPrefManager.userPathUrl,
-      );
+      final current = getIt<UserLocalStorage>();
+      final user = await getIt<UserRepository>()
+          .findUserByPathUrl(current.userPathUrl)
+          .then((r) => r.fold((_) => null, (u) => u));
+
       print('🔍 _refreshUserData: user = $user');
-      print('🔍 _refreshUserData: user = ${user.toString()}');
 
       if (user != null) {
-        final pageTypeStr = user['page_type']?.toString() ?? '';
-        final pageTypeList = pageTypeStr
-            .split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList();
-
-        String fontValue = 'vazir';
-        final fontsRaw = user['fonts'];
-        if (fontsRaw is String && fontsRaw.isNotEmpty) {
-          fontValue = fontsRaw.split(',').first.trim();
-        } else if (fontsRaw is List && fontsRaw.isNotEmpty) {
-          fontValue = fontsRaw.first.toString();
-        }
-
-        await AppwriteService.saveUserSession(
-          userId: user['id']?.toString() ?? '',
-          email: user['phone']?.toString() ?? '',
-          fullName: user['fullname']?.toString() ?? '',
-          phone: user['phone']?.toString() ?? '',
-          pathUrl: user['path_url']?.toString() ?? '',
-          documentId: user['id']?.toString() ?? '',
-          brandName: user['brand_name']?.toString() ?? '',
-          logoUrl: user['logo_url']?.toString() ?? '',
-          bio: user['bio']?.toString() ?? '',
-          domainUrl: user['domain_url']?.toString() ?? '',
-          font: fontValue,
-          pageType: pageTypeList,
-          visit: user['visit'] is int
-              ? user['visit']
-              : int.tryParse(user['visit']?.toString() ?? '0') ?? 0,
-          changeLogoColor: user['change_logo_color'] == true,
-          saveContact: user['save_contact'] == true,
-          viewPhoneNumber: user['view_phone_number'] == true,
-          expireDate: user['expire_date']?.toString() ?? '',
-          createdAt: user['created_at']?.toString() ?? '',
-        );
+        await getIt<LocalDataSource>().saveUserSession(user);
 
         print('🔍 _refreshUserData: session saved');
 
@@ -200,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (confirm != true) return;
 
     setState(() => _isLoading = true);
-    await AppwriteService.clearSession();
+    await getIt<AuthRepository>().signOut();
 
     if (!mounted) return;
     setState(() {
@@ -368,43 +340,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
           break;
       }
 
-      final success = await AppwriteService.updateUser(
-        documentId: updates['documentId'],
-        fullname: updates['fullname'],
-        brandName: updates['brandName'],
-        phone: updates['phone'],
-        pathUrl: updates['pathUrl'],
-        bio: updates['bio'],
-        logoUrl: updates['logoUrl'],
-        domainUrl: updates['domainUrl'],
-        font: updates['font'],
-        pageType: updates['pageType'],
-        changeLogoColor: updates['changeLogoColor'],
-        saveContact: updates['saveContact'],
-        viewPhoneNumber: updates['viewPhoneNumber'],
-        expireDate: updates['expireDate'],
+      final result = await getIt<UserRepository>().updateUser(
+        documentId: updates['documentId'] as String,
+        fullname: updates['fullname'] as String,
+        brandName: updates['brandName'] as String,
+        phone: updates['phone'] as String,
+        pathUrl: updates['pathUrl'] as String,
+        bio: updates['bio'] as String,
+        logoUrl: updates['logoUrl'] as String,
+        domainUrl: updates['domainUrl'] as String,
+        font: updates['font'] as String,
+        pageType: (updates['pageType'] as List).cast<String>(),
+        changeLogoColor: updates['changeLogoColor'] as bool,
+        saveContact: updates['saveContact'] as bool,
+        viewPhoneNumber: updates['viewPhoneNumber'] as bool,
+        expireDate: updates['expireDate'] as String,
       );
 
+      final success = result.isRight();
+
       if (success) {
-        await AppwriteService.saveUserSession(
-          userId: SharedPrefManager.userId,
-          email: SharedPrefManager.userEmail,
-          fullName: updates['fullname'],
-          phone: updates['phone'],
-          pathUrl: updates['pathUrl'],
-          documentId: updates['documentId'],
-          brandName: updates['brandName'],
-          logoUrl: updates['logoUrl'],
-          bio: updates['bio'],
-          domainUrl: updates['domainUrl'],
-          font: updates['font'],
-          pageType: updates['pageType'],
-          visit: _userVisit,
-          changeLogoColor: updates['changeLogoColor'],
-          saveContact: updates['saveContact'],
-          viewPhoneNumber: updates['viewPhoneNumber'],
-          expireDate: updates['expireDate'],
-          createdAt: _userCreatedAt,
+        final current = getIt<UserLocalStorage>();
+        await getIt<LocalDataSource>().saveUserSession(
+          UserModel(
+            id: current.documentId,
+            userId: current.userEmail,
+            fullname: updates['fullname'] as String,
+            brandName: updates['brandName'] as String,
+            phone: updates['phone'] as String,
+            pathUrl: updates['pathUrl'] as String,
+            logoUrl: updates['logoUrl'] as String,
+            bio: updates['bio'] as String,
+            domainUrl: updates['domainUrl'] as String,
+            fonts: updates['font'] as String,
+            pageType: (updates['pageType'] as List).cast<String>(),
+            visit: _userVisit,
+            changeLogoColor: updates['changeLogoColor'] as bool,
+            saveContact: updates['saveContact'] as bool,
+            viewPhoneNumber: updates['viewPhoneNumber'] as bool,
+            expireDate: updates['expireDate'] as String,
+            createdAt: _userCreatedAt,
+          ),
         );
         _loadUserData();
         _showSuccessSnackbar('اطلاعات با موفقیت به‌روزرسانی شد');
@@ -518,10 +494,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         : null,
                     onImageUploaded: (url) async {
                       setState(() => _isLoading = true);
-                      final success = await AppwriteService.updateUserLogo(
-                        documentId: _documentId,
-                        logoUrl: url,
-                      );
+                      final success =
+                          (await getIt<UserRepository>().updateUserLogo(
+                            documentId: _documentId,
+                            logoUrl: url,
+                          )).isRight();
                       if (success) {
                         _userLogoUrl = url;
                         _showSuccessSnackbar(
@@ -535,10 +512,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     },
                     onImageDeleted: () async {
                       setState(() => _isLoading = true);
-                      final success = await AppwriteService.updateUserLogo(
-                        documentId: _documentId,
-                        logoUrl: '',
-                      );
+                      final success =
+                          (await getIt<UserRepository>().updateUserLogo(
+                            documentId: _documentId,
+                            logoUrl: '',
+                          )).isRight();
                       if (success) {
                         _userLogoUrl = '';
                         _showSuccessSnackbar('عکس پروفایل حذف شد');
@@ -650,7 +628,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // 🎨 Page Type Badge
   // ============================================================
   Widget _buildPageTypeInfo() {
-    final types = SharedPrefManager.userPageType;
+    final types = getIt<UserLocalStorage>().userPageType;
 
     // 🛡 لیست کامل دسترسی‌های ممکن بر اساس page_type
     const allAccess = <Map<String, dynamic>>[

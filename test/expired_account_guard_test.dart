@@ -3,40 +3,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
+import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/prefs_holder.dart';
+import 'package:adminlinks/injection.dart';
 
 /// 🚫 تست‌های گاردِ حسابِ منقضی.
 ///
-/// `SharedPrefManager` از `SharedPreferences` استفاده می‌کند، پس در تست‌ها
-/// باید `SharedPreferences.setMockInitialValues()` را صدا بزنیم.
+/// دیتاسورس‌های محلی از `SharedPreferences` استفاده می‌کنند، پس در تست‌ها
+/// باید `SharedPreferences.setMockInitialValues()` را صدا بزنیم و سپس
+/// `PrefsHolder` و get_it را مقداردهی کنیم.
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await SharedPrefManager.init();
+    await PrefsHolder.init();
+    getIt.reset();
+    await configureDependencies();
   });
 
   /// تنظیم مستقیمِ تاریخ انقضا در حافظهٔ موقت.
   Future<void> setExpireDate(String date) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(SharedPrefManager.keyUserExpireDate, date);
+    await prefs.setString(LocalStorageKeys.userExpireDate, date);
   }
 
   group('ExpiredAccountGuard', () {
     test('حساب بدون تاریخ انقضا → منقضی نیست', () {
-      expect(SharedPrefManager.isExpired, isFalse);
+      expect(getIt<ExpiryLocalStorage>().isExpired, isFalse);
       expect(ExpiredAccountGuard.isExpired, isFalse);
     });
 
     test('حساب با انقضای گذشته → منقضی است و daysOverdue مثبت است', () async {
       await setExpireDate('1400-01-01');
-      expect(SharedPrefManager.isExpired, isTrue);
+      expect(getIt<ExpiryLocalStorage>().isExpired, isTrue);
       expect(ExpiredAccountGuard.isExpired, isTrue);
       expect(ExpiredAccountGuard.daysOverdue, greaterThan(0));
     });
 
     test('حساب با انقضای آینده → منقضی نیست', () async {
       await setExpireDate('1500-01-01');
-      expect(SharedPrefManager.isExpired, isFalse);
+      expect(getIt<ExpiryLocalStorage>().isExpired, isFalse);
       expect(ExpiredAccountGuard.isExpired, isFalse);
       expect(ExpiredAccountGuard.daysOverdue, equals(0));
     });

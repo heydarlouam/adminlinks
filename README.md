@@ -13,6 +13,7 @@
 | تقویم | `shamsi_date` (محاسبه اعتبار حساب با `julianDayNumber`) |
 | شبکه | `dio ^5.3.2`، `http ^1.6.0` |
 | UI | `wolt_modal_sheet`، `flutter_map`، `fluttericon` (Typicons)، `heic_to_png_jpg` |
+| معماری | `get_it ^8.0.3` + `injectable ^2.3.0` (تزریق وابستگی)، `dartz ^0.10.1` (`Either`)، `json_annotation ^4.8.1`، `equatable ^2.0.5` |
 
 ## 🎯 امکانات
 
@@ -32,7 +33,7 @@
 `profile`, `menu`, `portfolio`, `reserve`, `banner`, `license`,
 `dedicatedlink`, `link`, `address`, `cardnumber`
 
-- بررسی‌کننده‌ها در `SharedPrefManager` (`lib/admin/service/offline.dart`):
+- بررسی‌کننده‌ها در `AccessLocalStorage` (`lib/data/datasources/local/access_local_storage.dart`):
   `hasPageType()` + متدهای `canAccess*`
 - گیتینگ منوی کشویی: `_menuItems` در `lib/admin/drawer_menu.dart`
 - لینک‌های کاستوم به `dedicatedlink`، آدرس‌ها به `address` و بقیه به `link` نگاشت می‌شوند (`_canAccessType` در `links_screen.dart`)
@@ -40,9 +41,9 @@
 
 ### 🧑‍💼 نقش کاربر
 
-نقش کاربر از `app_metadata.role` سشن Supabase خوانده و در `SharedPrefManager.userRole` (کلید `user_role`) ذخیره می‌شود:
+نقش کاربر از `app_metadata.role` سشن Supabase خوانده و در `RoleLocalStorage.userRole` (کلید `user_role`) ذخیره می‌شود:
 
-- `SharedPrefManager.isAdmin` → آیتم «مدیریت کاربران» در داشبورد نمایش داده می‌شود
+- `RoleLocalStorage.isAdmin` → آیتم «مدیریت کاربران» در داشبورد نمایش داده می‌شود
 - در `refreshProfileFromPanel` رفتار بر اساس نقش متفاوت است: برای **ادمین**، `page_type` همان لیست پنل اعمال می‌شود؛ برای **کاربر عادی**، `page_type` از ردیف پروفایل خودش در DB خوانده و محدود به دسترسی‌های فعلی ادمین می‌شود (چون پنل مشترک است).
 
 ### 🔒 قفل منو هنگام همگام‌سازی
@@ -59,7 +60,8 @@
 
 - `lib/utils/date_utils.dart` — تجزیه و قالب‌بندی تاریخ شمسی
 - `lib/utils/expiry_utils.dart` — `computeExpiry()` و `ExpiryStatus`
-- `test/expiry_utils_test.dart` — ۸ تست (همگی پاس می‌شوند)
+- `lib/data/datasources/local/expiry_local_storage.dart` — لایه حافظه: `remainingDays`، `isExpired`، `expiryProgress`، `expireColor`، `expireStatusText`، `expireDateFormatted`
+- `test/expiry_utils_test.dart` — ۱۰ تست (همگی پاس می‌شوند)
 
 ## ☁️ تنظیمات فضای ابری (Arvan)
 
@@ -67,36 +69,104 @@
 
 1. داشبورد `refreshProfileFromPanel()` را صدا می‌زند
 2. Edge Function `get-profile-bucket` پاسخ `{api_bucket, profile}` را برمی‌گرداند
-3. بخش `api_bucket` از طریق `SharedPrefManager.saveArvanConfig()` در حافظه محلی ذخیره می‌شود
-4. مصرف‌کننده‌ها (بنر، مجوزها، لینک‌ها، آپلود) فقط از حافظه محلی می‌خوانند
+3. بخش `api_bucket` از طریق `ArvanLocalStorage.saveArvanConfig()` در حافظه محلی ذخیره می‌شود
+4. مصرف‌کننده‌ها (بنر، مجوزها، لینک‌ها، آپلود) فقط از حافظه محلی می‌خوانند (`ArvanLocalStorage.hasConfig` برای بررسی تکمیل بودن کانفیگ)
+
+## 🧱 معماری (Clean Architecture + DI)
+
+کد بر اساس لایه‌بندی تمیز (Clean Architecture) سازمان‌دهی شده و وابستگی‌ها با `get_it` + `injectable` تزریق می‌شوند:
+
+```
+lib/
+├── main.dart                     # نقطه ورود: PrefsHolder.init → configureDependencies → runApp
+├── injection.dart                # پیکربندی get_it
+├── injection.config.dart         # ⚙️ تولیدشده توسط injectable_generator (هندل نشود)
+├── core/
+│   ├── network/                  # api_client (NetworkClient)، api_config،
+│   │                             #   exceptions، failures، error_handler (guardFuture → Either)
+│   └── models/                   # ۱۴ مدل json_serializable (همگی toJson + toMap)
+├── data/
+│   ├── datasources/
+│   │   ├── local/                # حافظه محلی (در ادامه)
+│   │   └── remote/               # ۱۲ دیتاسورس راه دور (@LazySingleton)
+│   └── repositories/             # ۱۲ ریپازیتوری: کلاس abstract بالا + Impl پایین
+├── admin/                        # صفحات UI (هر کدام getIt<XRepository>() صدا می‌زنند)
+└── utils/                        # ابزارهای مشترک (تاریخ شمسی، اعتبار، آواتار، شیمر)
+```
+
+**نکات:**
+
+- تمام ۱۶ صفحه از `getIt<XRepository>()` استفاده می‌کنند؛ هیچ فراخوانی مستقیمی از `AppwriteService` خارج از `online.dart` وجود ندارد.
+- خطاها از طریق `Either<Failure, T>` (dartz) به UI می‌رسند: `.fold()` برای عملیات ایجاد، `.isRight()` برای موفقیت بولی.
+- برای بازتولید `injection.config.dart`:
+
+  ```bash
+  rm -f lib/injection.config.dart && rm -rf .dart_tool/build
+  dart run build_runner build --delete-conflicting-outputs --force-jit
+  ```
+
+  > `--force-jit` الزامی است (بیلد هوک `objective_c` با `dart compile aot-snapshot` تداخل دارد).
+
+## 💾 حافظه محلی (SharedPrefManager قدیمی → کلاس‌های تفکیک‌شده)
+
+کلاس یکپارچه `SharedPrefManager` (در `lib/admin/service/offline.dart`) منسوخ و **کاملاً کامنت‌شده** است (فایل نگه داشته شده). به جای آن، ۶ کلاس در `lib/data/datasources/local/` مسئولیت‌ها را تقسیم کرده‌اند و همگی از طریق get_it در دسترس‌اند:
+
+| کلاس | مسئولیت |
+| --- | --- |
+| `PrefsHolder` | نگهدار استاتیک `SharedPreferences` (قبل از get_it مقداردهی می‌شود) |
+| `LocalStorageKeys` | تمام کلیدهای حافظه محلی (۲۹ کلید — منبع واحد) |
+| `UserLocalStorage` | سشن کاربر، getterهای کاربر، `currentUser` |
+| `RoleLocalStorage` | `userRole`، `isAdmin`، `apiKeyPanel` |
+| `AccessLocalStorage` | `userPageType`، `hasPageType()`، ۱۰ getter کنترل دسترسی |
+| `ArvanLocalStorage` | کانفیگ Arvan، `hasConfig`، `arvanConfig`، ذخیره/پاکسازی |
+| `ExpiryLocalStorage` | `computeExpiry()`، `remainingDays`، `isExpired`، `expiryProgress`، رنگ/متن وضعیت |
+
+`LocalDataSourceImpl` به‌عنوان پیاده‌سازی `LocalDataSource` ثبت شده و تمام متدهایش را به این کلاس‌ها تفویض می‌کند.
 
 ## 📁 ساختار پروژه
 
 ```
 lib/
 ├── main.dart
+├── injection.dart               # پیکربندی get_it
+├── injection.config.dart        # ⚙️ تولیدشده (build_runner)
+├── core/
+│   ├── network/                 # api_client، api_config، error_handler،
+│   │                            #   exceptions، failures
+│   └── models/                  # ۱۴ مدل + فایل‌های *.g.dart
+├── data/
+│   ├── datasources/
+│   │   ├── local/               # PrefsHolder، UserLocalStorage، RoleLocalStorage،
+│   │   │                        #   AccessLocalStorage، ArvanLocalStorage،
+│   │   │                        #   ExpiryLocalStorage، LocalDataSource
+│   │   └── remote/              # ۱۲ دیتاسورس (auth، user، link، banner، ...)
+│   └── repositories/            # ۱۲ ریپازیتوری
 ├── admin/
-│   ├── dashboard.dart          # داشبورد (+ شیمر همگام‌سازی)
-│   ├── drawer_menu.dart        # منوی کشویی + کنترل دسترسی صفحات
-│   ├── auth_login.dart         # ورود
-│   ├── register_screen.dart    # ثبت‌نام
-│   ├── profile.dart            # پروفایل
-│   ├── card_bank.dart          # کارت‌های بانکی
-│   ├── banner.dart             # بنرها
-│   ├── CertificatesScreen.dart # مجوزها
-│   ├── user_management.dart    # مدیریت کاربران (ادمین)
-│   ├── link/                   # لینک‌ها و آدرس‌ها
-│   ├── menu_portfolio/         # منوها و نمونه‌کارها
+│   ├── dashboard.dart           # داشبورد (+ شیمر همگام‌سازی)
+│   ├── drawer_menu.dart         # منوی کشویی + کنترل دسترسی صفحات
+│   ├── auth_login.dart          # ورود
+│   ├── register_screen.dart     # ثبت‌نام
+│   ├── profile.dart             # پروفایل
+│   ├── card_bank.dart           # کارت‌های بانکی
+│   ├── banner.dart              # بنرها
+│   ├── CertificatesScreen.dart  # مجوزها
+│   ├── user_management.dart     # مدیریت کاربران (ادمین)
+│   ├── global/                  # expired_account_guard، multi_link_view، open_url_*
+│   ├── link/                    # لینک‌ها و آدرس‌ها
+│   ├── menu_portfolio/          # منوها و نمونه‌کارها
 │   ├── workinghours_appointments/  # ساعات کاری و نوبت‌ها
 │   └── service/
-│       ├── offline.dart        # SharedPrefManager (سشن، اعتبار، نقش، تنظیمات)
-│       └── online.dart         # AppwriteService (تمام فراخوانی‌های Supabase)
+│       ├── offline.dart         # ⚰️ SharedPrefManager — منسوخ و کامنت‌شده
+│       ├── online.dart          # AppwriteService (تمام فراخوانی‌های Supabase)
+│       ├── pick_file.dart       # انتخاب فایل وب
+│       ├── uplouad_arvan.dart   # آپلود روی Arvan (ImagePickerWithUpload)
+│       └── uplouad_appwrite.dart # آپلود Appwrite (ImagePickerWithUploadAppwrite)
 └── utils/
-    ├── date_utils.dart         # تاریخ شمسی
-    ├── expiry_utils.dart       # محاسبه اعتبار
-    ├── user_avatar.dart        # آواتار کاربر (تصویر + حروف اول نام)
-    ├── user_expiry.dart        # وضعیت اعتبار کاربر (کمکی برای لیست کاربران)
-    └── shimmer_loading.dart    # افکت شیمر سبک (بدون پکیج خارجی)
+    ├── date_utils.dart          # تاریخ شمسی
+    ├── expiry_utils.dart        # محاسبه اعتبار
+    ├── user_avatar.dart         # آواتار کاربر (تصویر + حروف اول نام)
+    ├── user_expiry.dart         # وضعیت اعتبار کاربر (کمکی برای لیست کاربران)
+    └── shimmer_loading.dart     # افکت شیمر سبک (بدون پکیج خارجی)
 ```
 
 ## 🎨 برندینگ وب (آیکون و اسپلش)
@@ -124,6 +194,11 @@ dart run flutter_native_splash:create
 
 ```bash
 flutter pub get
+
+# بازتولید فایل‌های DI و سریالایز (پس از هر تغییر در @Injectable / مدل‌ها)
+rm -f lib/injection.config.dart && rm -rf .dart_tool/build
+dart run build_runner build --delete-conflicting-outputs --force-jit
+
 flutter run -d chrome
 ```
 
@@ -132,8 +207,16 @@ flutter run -d chrome
 ## 🧪 تست
 
 ```bash
-flutter test test/expiry_utils_test.dart
+flutter test test/user_model_page_type_test.dart test/expiry_utils_test.dart test/expired_account_guard_test.dart
 ```
+
+| فایل | تعداد | موضوع |
+| --- | --- | --- |
+| `test/user_model_page_type_test.dart` | ۲ | `UserModel.toMap()` باید `page_type` را به‌صورت متن جدا شده با کاما برگرداند |
+| `test/expiry_utils_test.dart` | ۱۰ | محاسبه اعتبار با `julianDayNumber` (تاریخ شمسی) |
+| `test/expired_account_guard_test.dart` | ۷ | گیت مسدودسازی عملیات هنگام انقضای حساب |
+
+> **نکته:** `test/widget_test.dart` قالب پیش‌فرض Flutter است و چون برنامه از `dart:html` استفاده می‌کند شکست می‌خورد — مرتبط با کارهای جدید نیست.
 
 ## ⚙️ CI/CD (GitHub Actions)
 

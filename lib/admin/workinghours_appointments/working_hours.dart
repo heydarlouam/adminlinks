@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/core/models/working_hour_model.dart';
+import 'package:adminlinks/data/repositories/working_hours_repository.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -120,9 +123,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final hours = await AppwriteService.getWorkingHours(
-        SharedPrefManager.userId,
-      );
+      final hours = await getIt<WorkingHourRepository>()
+          .getWorkingHours(getIt<UserLocalStorage>().userId)
+          .then((r) => r.fold((_) => <WorkingHourModel>[], (h) => h));
 
       if (!mounted) return;
 
@@ -437,7 +440,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       }
 
       for (final id in idsToDelete) {
-        final success = await AppwriteService.deleteWorkingHour(id);
+        final success = (await getIt<WorkingHourRepository>().deleteWorkingHour(
+          id,
+        )).isRight();
         if (success) deletedCount++;
       }
 
@@ -654,12 +659,12 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
 
     try {
       for (int i = 1; i <= 7; i++) {
-        await AppwriteService.createWorkingHour(
-          profileId: SharedPrefManager.userId,
-          dayOfWeek: i.toString(),
+        await getIt<WorkingHourRepository>().createWorkingHour(
+          profileId: getIt<UserLocalStorage>().userId,
+          dayOfWeek: i,
           startTime: '09:00',
           endTime: '17:00',
-          isActive: true,
+          isActive: 1,
           lunchBreak: '13:00-14:00',
           breakDuration: 30,
           slotDuration: 30,
@@ -746,9 +751,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
   }
 
   Future<void> _loadWorkingHours() async {
-    final hours = await AppwriteService.getWorkingHours(
-      SharedPrefManager.userId,
-    );
+    final hours = await getIt<WorkingHourRepository>()
+        .getWorkingHours(getIt<UserLocalStorage>().userId)
+        .then((r) => r.fold((_) => <WorkingHourModel>[], (h) => h));
 
     if (hours.isEmpty) {
       if (!mounted) return;
@@ -756,11 +761,12 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       return;
     }
 
-    hours.sort(
+    final mapped = hours.map((h) => h.toMap()).toList();
+    mapped.sort(
       (a, b) => (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
     );
     if (!mounted) return;
-    setState(() => _workingHours = hours);
+    setState(() => _workingHours = mapped);
   }
 
   // ============================================================
@@ -818,17 +824,17 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.updateWorkingHour(
+      final success = (await getIt<WorkingHourRepository>().updateWorkingHour(
         documentId: documentId,
         startTime: startTime,
         endTime: endTime,
-        isActive: isActive,
+        isActive: isActive ? 1 : 0,
         lunchBreak: lunchBreak,
         breakDuration: breakDuration,
         slotDuration: slotDuration,
         slotGap: slotGap,
         breakAfterSlots: breakAfterSlots,
-      );
+      )).isRight();
 
       if (!mounted) return;
 

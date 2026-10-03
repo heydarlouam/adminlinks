@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/core/models/certificate_model.dart';
+import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+import 'package:adminlinks/data/repositories/certificate_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -58,17 +62,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
 
   Future<bool> _checkArvanConfig() async {
     try {
-      final accessKey = SharedPrefManager.arvanAccessKey;
-      final secretKey = SharedPrefManager.arvanSecretKey;
-      final bucket = SharedPrefManager.arvanBucket;
-      final region = SharedPrefManager.arvanRegion;
-      final endpoint = SharedPrefManager.arvanEndpoint;
-
-      return accessKey.isNotEmpty &&
-          secretKey.isNotEmpty &&
-          bucket.isNotEmpty &&
-          region.isNotEmpty &&
-          endpoint.isNotEmpty;
+      return getIt<ArvanLocalStorage>().hasConfig;
     } catch (e) {
       return false;
     }
@@ -77,12 +71,12 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final certs = await AppwriteService.getCertificates(
-        SharedPrefManager.userId,
-      );
+      final certs = await getIt<CertificateRepository>()
+          .getCertificates(getIt<UserLocalStorage>().userId)
+          .then((r) => r.fold((_) => <CertificateModel>[], (c) => c));
       if (!mounted) return;
       setState(() {
-        _certificates = certs;
+        _certificates = certs.map((c) => c.toMap()).toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -329,24 +323,27 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   }) async {
     setState(() => _isLoading = true);
     try {
-      final newCert = await AppwriteService.createCertificate(
-        profileId: SharedPrefManager.userId,
+      final newCert = await getIt<CertificateRepository>().createCertificate(
+        profileId: getIt<UserLocalStorage>().userId,
         imageUrl: imageUrl,
         nameFa: nameFa,
-        linkUrl: linkUrl,
+        linkUrl: linkUrl ?? '',
         isActive: isActive,
       );
       if (!mounted) return;
-      if (newCert != null) {
-        setState(() {
-          _certificates.insert(0, newCert);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('مجوز با موفقیت اضافه شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در افزودن مجوز');
-      }
+      newCert.fold(
+        (_) {
+          setState(() => _isLoading = false);
+          _showErrorSnackbar('خطا در افزودن مجوز');
+        },
+        (cert) {
+          setState(() {
+            _certificates.insert(0, cert.toMap());
+            _isLoading = false;
+          });
+          _showSuccessSnackbar('مجوز با موفقیت اضافه شد');
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -363,13 +360,13 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   }) async {
     setState(() => _isLoading = true);
     try {
-      final success = await AppwriteService.updateCertificate(
+      final success = (await getIt<CertificateRepository>().updateCertificate(
         documentId: documentId,
         imageUrl: imageUrl,
         nameFa: nameFa,
         linkUrl: linkUrl,
         isActive: isActive,
-      );
+      )).isRight();
       if (!mounted) return;
       if (success) {
         setState(() {
@@ -397,7 +394,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   Future<void> _deleteCertificate(String documentId) async {
     setState(() => _isLoading = true);
     try {
-      final success = await AppwriteService.deleteCertificate(documentId);
+      final success = (await getIt<CertificateRepository>().deleteCertificate(
+        documentId,
+      )).isRight();
       if (!mounted) return;
       if (success) {
         setState(() {

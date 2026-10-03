@@ -9,8 +9,12 @@ import 'package:adminlinks/admin/link/links_screen.dart';
 import 'package:adminlinks/admin/menu_portfolio/Portfolio.dart';
 import 'package:adminlinks/admin/menu_portfolio/menu.dart';
 import 'package:adminlinks/admin/profile.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/data/repositories/auth_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/workinghours_appointments/appointments.dart';
 import 'package:adminlinks/admin/workinghours_appointments/working_hours.dart';
 
@@ -68,12 +72,13 @@ class _MainScreenState extends State<MainScreen> {
   void _onProfileRefreshed() {
     if (!mounted) return;
     // 🔄 تنظیمات فضای ابری (Arvan) حالا در داشبورد و از طریق
-    // `refreshProfileFromPanel` در SharedPrefManager ذخیره می‌شوند،
+    // `refreshProfileFromPanel` در حافظهٔ محلی ذخیره می‌شوند،
     // بنابراین اینجا کاری برای بارگذاری نداریم — فقط بازسازی UI.
     setState(() {});
   }
 
   List<Map<String, dynamic>> get _menuItems {
+    final access = getIt<AccessLocalStorage>();
     final items = <Map<String, dynamic>>[
       {
         'key': 'dashboard',
@@ -85,7 +90,7 @@ class _MainScreenState extends State<MainScreen> {
     ];
 
     // 🛡 پروفایل
-    if (SharedPrefManager.canAccessProfile) {
+    if (access.canAccessProfile) {
       items.add({
         'key': 'profile',
         'icon': Typicons.user,
@@ -96,7 +101,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 لینک‌ها
-    if (SharedPrefManager.canAccessLink) {
+    if (access.canAccessLink) {
       items.add({
         'key': 'links',
         'icon': Typicons.link,
@@ -107,7 +112,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 کارت‌های بانکی
-    if (SharedPrefManager.canAccessCardNumber) {
+    if (access.canAccessCardNumber) {
       items.add({
         'key': 'cards',
         'icon': Typicons.credit_card,
@@ -118,7 +123,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 بنرها
-    if (SharedPrefManager.canAccessBanner) {
+    if (access.canAccessBanner) {
       items.add({
         'key': 'banners',
         'icon': Typicons.picture,
@@ -129,7 +134,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 مجوزها
-    if (SharedPrefManager.canAccessLicense) {
+    if (access.canAccessLicense) {
       items.add({
         'key': 'certificates',
         'icon': Typicons.certificate,
@@ -140,7 +145,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 منوها
-    if (SharedPrefManager.canAccessMenu) {
+    if (access.canAccessMenu) {
       items.add({
         'key': 'menu',
         'icon': Typicons.menu,
@@ -151,7 +156,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 نمونه کارها
-    if (SharedPrefManager.canAccessPortfolio) {
+    if (access.canAccessPortfolio) {
       items.add({
         'key': 'portfolio',
         'icon': Typicons.briefcase,
@@ -162,7 +167,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     // 🛡 ساعات کاری و نوبت‌دهی
-    if (SharedPrefManager.canAccessReserve) {
+    if (access.canAccessReserve) {
       items.add({
         'key': 'working_hours',
         'icon': Typicons.clock,
@@ -314,11 +319,12 @@ class _MainScreenState extends State<MainScreen> {
   // 🎨 هدر Drawer
   // ============================================================
   Widget _buildDrawerHeader() {
-    final fullName = SharedPrefManager.userFullName;
-    final brandName = SharedPrefManager.userBrandName;
-    final logoUrl = SharedPrefManager.userLogoUrl;
-    final pathUrl = SharedPrefManager.userPathUrl;
-    final phone = SharedPrefManager.userPhone;
+    final user = getIt<UserLocalStorage>();
+    final fullName = user.userFullName;
+    final brandName = user.userBrandName;
+    final logoUrl = user.userLogoUrl;
+    final pathUrl = user.userPathUrl;
+    final phone = user.userPhone;
 
     final initials = fullName.isNotEmpty
         ? fullName.trim().split(' ').take(2).map((e) => e[0]).join()
@@ -727,7 +733,7 @@ class _MainScreenState extends State<MainScreen> {
 
                 if (confirm != true) return;
 
-                await AppwriteService.clearSession();
+                await getIt<AuthRepository>().signOut();
                 if (!mounted) return;
                 Navigator.pushReplacement(
                   context,

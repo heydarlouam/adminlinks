@@ -5,7 +5,8 @@ import 'package:fluttericon/typicons_icons.dart';
 
 import 'package:adminlinks/admin/global/open_url_stub.dart'
     if (dart.library.html) 'package:adminlinks/admin/global/open_url_web.dart';
-import 'package:adminlinks/admin/service/offline.dart';
+import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
+import 'package:adminlinks/injection.dart';
 
 /// 🚫 گاردِ یکپارچهٔ حسابِ منقضی.
 ///
@@ -25,12 +26,12 @@ class ExpiredAccountGuard {
   ExpiredAccountGuard._();
 
   /// آیا حساب منقضی شده است؟
-  static bool get isExpired => SharedPrefManager.isExpired;
+  static bool get isExpired => getIt<ExpiryLocalStorage>().isExpired;
 
   /// روزهای گذشته از تاریخ انقضا (مثبت). صفر یعنی هنوز منقضی نشده است.
   static int get daysOverdue {
     if (!isExpired) return 0;
-    final days = SharedPrefManager.remainingDays;
+    final days = getIt<ExpiryLocalStorage>().remainingDays;
     return days == null ? 0 : days.abs();
   }
 
@@ -144,7 +145,7 @@ class _ExpiredAccountDialog extends StatelessWidget {
 
               // تاریخ انقضا
               Text(
-                'تاریخ پایان اعتبار: ${SharedPrefManager.expireDateFormatted}',
+                'تاریخ پایان اعتبار: ${getIt<ExpiryLocalStorage>().expireDateFormatted}',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: Colors.grey.shade600,

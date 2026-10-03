@@ -55,11 +55,23 @@ dependencies:
   googleapis: ^13.0.0
   flutter_native_splash: ^2.4.7
 
+  # ─── معماری: DI، مدیریت خطا و سریالایز ──────────
+  get_it: ^8.0.3
+  injectable: ^2.3.0
+  dartz: ^0.10.1
+  json_annotation: ^4.8.1
+  equatable: ^2.0.5
+
   
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
+
+  # ─── تولید کد ───────────────────────────────────
+  injectable_generator: ^2.12.1
+  json_serializable: ^6.8.0
+  build_runner: ^2.15.1
 
 flutter_native_splash:
   web: true

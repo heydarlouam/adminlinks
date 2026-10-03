@@ -4,8 +4,13 @@ import 'package:adminlinks/admin/menu_portfolio/category.dart';
 import 'package:adminlinks/admin/menu_portfolio/category_items.dart';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/core/models/category_item_model.dart';
+import 'package:adminlinks/core/models/category_model.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+import 'package:adminlinks/data/repositories/category_item_repository.dart';
+import 'package:adminlinks/data/repositories/category_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,27 +47,29 @@ class _MenuScreenState extends State<MenuScreen> {
   Future<void> _loadData() async {
     try {
       setState(() => _isLoading = true);
-      final categories = await AppwriteService.getProfileCategories(
-        profileId: SharedPrefManager.userId,
-        type: 'menu',
-      );
+      final categories = await getIt<CategoryRepository>()
+          .getProfileCategories(
+            profileId: getIt<UserLocalStorage>().userId,
+            type: 'menu',
+          )
+          .then((r) => r.fold((_) => <CategoryModel>[], (c) => c));
 
       // 📊 بارگذاری تعداد آیتم‌های هر دسته
       final Map<String, int> counts = {};
       for (final cat in categories) {
         try {
-          final items = await AppwriteService.getCategoryItems(
-            profileCategoryId: cat['id'],
-          );
-          counts[cat['id']] = items.length;
+          final items = await getIt<CategoryItemRepository>()
+              .getCategoryItems(cat.id)
+              .then((r) => r.fold((_) => <CategoryItemModel>[], (i) => i));
+          counts[cat.id] = items.length;
         } catch (_) {
-          counts[cat['id']] = 0;
+          counts[cat.id] = 0;
         }
       }
 
       if (!mounted) return;
       setState(() {
-        _categories = categories;
+        _categories = categories.map((c) => c.toMap()).toList();
         _itemCounts = counts;
         _isLoading = false;
       });
@@ -192,26 +199,30 @@ class _MenuScreenState extends State<MenuScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final newCategory = await AppwriteService.createProfileCategory(
-        profileId: SharedPrefManager.userId,
-        nameFa: name,
-        type: 'menu',
-        isActive: true,
-      );
+      final newCategory = await getIt<CategoryRepository>()
+          .createProfileCategory(
+            profileId: getIt<UserLocalStorage>().userId,
+            nameFa: name,
+            type: 'menu',
+            isActive: true,
+          );
 
       if (!mounted) return;
 
-      if (newCategory != null) {
-        setState(() {
-          _categories.add(newCategory);
-          _itemCounts[newCategory['id']] = 0;
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('دسته‌بندی با موفقیت اضافه شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در افزودن دسته‌بندی');
-      }
+      newCategory.fold(
+        (_) {
+          setState(() => _isLoading = false);
+          _showErrorSnackbar('خطا در افزودن دسته‌بندی');
+        },
+        (cat) {
+          setState(() {
+            _categories.add(cat.toMap());
+            _itemCounts[cat.id] = 0;
+            _isLoading = false;
+          });
+          _showSuccessSnackbar('دسته‌بندی با موفقیت اضافه شد');
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -307,11 +318,11 @@ class _MenuScreenState extends State<MenuScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.updateProfileCategory(
+      final success = (await getIt<CategoryRepository>().updateProfileCategory(
         documentId: documentId,
         nameFa: name,
         isActive: isActive,
-      );
+      )).isRight();
 
       if (!mounted) return;
 
@@ -340,7 +351,9 @@ class _MenuScreenState extends State<MenuScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.deleteProfileCategory(documentId);
+      final success = (await getIt<CategoryRepository>().deleteProfileCategory(
+        documentId,
+      )).isRight();
 
       if (!mounted) return;
 

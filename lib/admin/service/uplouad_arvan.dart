@@ -3,7 +3,8 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:html' as html;
 
-import 'package:adminlinks/admin/service/offline.dart';
+import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -59,16 +60,17 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
   Future<Map<String, String>> _getArvanConfig() async {
     print('📂 _getArvanConfig: Starting...');
     try {
+      final arvan = getIt<ArvanLocalStorage>();
       final config = {
-        'accessKey': SharedPrefManager.arvanAccessKey,
-        'secretKey': SharedPrefManager.arvanSecretKey,
-        'bucket': SharedPrefManager.arvanBucket,
-        'region': SharedPrefManager.arvanRegion,
-        'endpoint': SharedPrefManager.arvanEndpoint,
+        'accessKey': arvan.arvanAccessKey,
+        'secretKey': arvan.arvanSecretKey,
+        'bucket': arvan.arvanBucket,
+        'region': arvan.arvanRegion,
+        'endpoint': arvan.arvanEndpoint,
         'serverUrl':
             'https://pjoxrnfxmelbkvlrnrdt.supabase.co/functions/v1/Upload_Api',
-        'publicBaseUrl': SharedPrefManager.arvanPublicBaseUrl,
-        'profileId': SharedPrefManager.arvanProfileId,
+        'publicBaseUrl': arvan.arvanPublicBaseUrl,
+        'profileId': arvan.arvanProfileId,
       };
 
       print('📂 Config loaded:');

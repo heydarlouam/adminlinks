@@ -1,4 +1,5 @@
-import 'package:adminlinks/admin/service/offline.dart';
+import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
 import 'package:flutter/foundation.dart';
@@ -47,17 +48,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
 
   bool _checkArvanConfig() {
     try {
-      final accessKey = SharedPrefManager.arvanAccessKey;
-      final secretKey = SharedPrefManager.arvanSecretKey;
-      final bucket = SharedPrefManager.arvanBucket;
-      final region = SharedPrefManager.arvanRegion;
-      final endpoint = SharedPrefManager.arvanEndpoint;
-
-      return accessKey.isNotEmpty &&
-          secretKey.isNotEmpty &&
-          bucket.isNotEmpty &&
-          region.isNotEmpty &&
-          endpoint.isNotEmpty;
+      return getIt<ArvanLocalStorage>().hasConfig;
     } catch (e) {
       return false;
     }

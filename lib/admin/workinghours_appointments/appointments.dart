@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/core/models/appointment_model.dart';
+import 'package:adminlinks/data/repositories/appointment_repository.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -55,15 +58,17 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     }
 
     try {
-      final newAppointments = await AppwriteService.getAppointments(
-        profileId: SharedPrefManager.userId,
-        offset: _currentPage * _limit,
-        limit: _limit,
-      );
+      final newAppointments = await getIt<AppointmentRepository>()
+          .getAppointments(
+            profileId: getIt<UserLocalStorage>().userId,
+            offset: _currentPage * _limit,
+            limit: _limit,
+          )
+          .then((r) => r.fold((_) => <AppointmentModel>[], (a) => a));
 
-      final total = await AppwriteService.getAppointmentsCount(
-        SharedPrefManager.userId,
-      );
+      final total = await getIt<AppointmentRepository>()
+          .getAppointmentsCount(getIt<UserLocalStorage>().userId)
+          .then((r) => r.fold((_) => 0, (t) => t));
 
       if (!mounted) return;
 
@@ -72,9 +77,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
       setState(() {
         if (reset) {
-          _appointments = newAppointments;
+          _appointments = newAppointments.map((a) => a.toMap()).toList();
         } else {
-          _appointments.addAll(newAppointments);
+          _appointments.addAll(newAppointments.map((a) => a.toMap()));
         }
         _currentPage++;
         _isLoading = false;
@@ -369,11 +374,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.updateAppointmentTime(
-        documentId: documentId,
-        startTime: startTime,
-        endTime: endTime,
-      );
+      final success =
+          (await getIt<AppointmentRepository>().updateAppointmentTime(
+            documentId: documentId,
+            startTime: startTime,
+            endTime: endTime,
+          )).isRight();
 
       if (!mounted) return;
 
@@ -574,7 +580,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.deleteAppointment(documentId);
+      final success = (await getIt<AppointmentRepository>().deleteAppointment(
+        documentId,
+      )).isRight();
 
       if (!mounted) return;
 

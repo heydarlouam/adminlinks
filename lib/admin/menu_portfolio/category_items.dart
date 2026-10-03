@@ -6,8 +6,10 @@ import 'package:adminlinks/admin/global/expired_account_guard.dart';
 import 'package:adminlinks/admin/global/multi_link_view.dart';
 import 'package:adminlinks/admin/global/multi_links.dart';
 
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/core/models/category_item_model.dart';
+import 'package:adminlinks/data/repositories/category_item_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/service/pick_file.dart';
 
 import 'package:flutter/material.dart';
@@ -51,12 +53,12 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
     });
 
     try {
-      final items = await AppwriteService.getCategoryItems(
-        profileCategoryId: widget.categoryId,
-      );
+      final items = await getIt<CategoryItemRepository>()
+          .getCategoryItems(widget.categoryId)
+          .then((r) => r.fold((_) => <CategoryItemModel>[], (i) => i));
 
       setState(() {
-        _items = items;
+        _items = items.map((i) => i.toMap()).toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -314,7 +316,7 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
     });
 
     try {
-      final newItem = await AppwriteService.createCategoryItem(
+      final newItem = await getIt<CategoryItemRepository>().createCategoryItem(
         profileCategoryId: widget.categoryId,
         title: title,
         description: description,
@@ -324,28 +326,31 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
         isActive: isActive,
       );
 
-      if (newItem != null) {
-        setState(() {
-          _items.add(newItem);
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ آیتم با موفقیت اضافه شد'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      } else {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('❌ خطا در افزودن آیتم'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      newItem.fold(
+        (_) {
+          setState(() {
+            _isLoading = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('❌ خطا در افزودن آیتم'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        },
+        (item) {
+          setState(() {
+            _items.add(item.toMap());
+            _isLoading = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ آیتم با موفقیت اضافه شد'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        },
+      );
     } catch (e) {
       setState(() {
         _isLoading = false;
@@ -370,7 +375,7 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
     });
 
     try {
-      final success = await AppwriteService.updateCategoryItem(
+      final success = (await getIt<CategoryItemRepository>().updateCategoryItem(
         documentId: documentId,
         title: title,
         description: description,
@@ -378,7 +383,7 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
         price: price,
         clickUrl: clickUrl,
         isActive: isActive,
-      );
+      )).isRight();
 
       if (success) {
         setState(() {
@@ -426,7 +431,9 @@ class _CategoryItemsScreenState extends State<CategoryItemsScreen> {
     });
 
     try {
-      final success = await AppwriteService.deleteCategoryItem(documentId);
+      final success = (await getIt<CategoryItemRepository>().deleteCategoryItem(
+        documentId,
+      )).isRight();
 
       if (success) {
         setState(() {

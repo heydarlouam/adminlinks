@@ -1,10 +1,11 @@
 import 'package:adminlinks/admin/auth_login.dart';
-import 'package:adminlinks/admin/service/online.dart';
+
+import 'package:adminlinks/data/repositories/auth_repository.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttericon/typicons_icons.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -104,7 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen>
     setState(() => _isLoading = true);
 
     // ۳. ارسال درخواست
-    final result = await AppwriteService.registerUser(
+    final result = await getIt<AuthRepository>().registerUser(
       email: _emailController.text.trim(),
       password: _passwordController.text.trim(),
       apikeyPanel: _apikeyPanelController.text.trim(),
@@ -115,36 +116,34 @@ class _RegisterScreenState extends State<RegisterScreen>
     setState(() => _isLoading = false);
 
     // ۴. نمایش نتیجه
-    if (result['success'] == true) {
-      // ✅ ثبت‌نام موفق بود
-      // ۱) ذخیرهٔ ایمیل/رمز در سیستم Autofill مرورگر (برای دفعات بعد)
-      TextInput.finishAutofillContext();
+    result.fold(
+      (failure) {
+        // ❌ خطا
+        _showSnackbar(
+          'خطا در ثبت‌نام',
+          failure.message.isNotEmpty ? failure.message : 'خطای ناشناخته',
+          isError: true,
+        );
+      },
+      (_) {
+        // ✅ ثبت‌نام موفق بود
+        // ۱) ذخیرهٔ ایمیل/رمز در سیستم Autofill مرورگر (برای دفعات بعد)
+        TextInput.finishAutofillContext();
 
-      // ۲) ذخیرهٔ ایمیل در SharedPreferences (مرا به خاطر بسپار)
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('saved_email', _emailController.text.trim());
-      await prefs.setBool('remember_me', true);
-
-      // ۳) رفتن به صفحهٔ لاگین با ایمیل و رمز پر شده + لاگین خودکار
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => AuthScreen(
-            initialEmail: _emailController.text.trim(),
-            initialPassword: _passwordController.text.trim(),
-            autoLogin: true,
+        // ۲) ذخیرهٔ ایمیل در SharedPreferences (مرا به خاطر بسپار)
+        // ۳) رفتن به صفحهٔ لاگین با ایمیل و رمز پر شده + لاگین خودکار
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AuthScreen(
+              initialEmail: _emailController.text.trim(),
+              initialPassword: _passwordController.text.trim(),
+              autoLogin: true,
+            ),
           ),
-        ),
-      );
-    } else {
-      // ❌ خطا
-      _showSnackbar(
-        'خطا در ثبت‌نام',
-        result['error']?.toString() ?? 'خطای ناشناخته',
-        isError: true,
-      );
-    }
+        );
+      },
+    );
   }
 
   // ============================================================

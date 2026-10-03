@@ -1,5 +1,9 @@
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+
+import 'package:adminlinks/core/models/user_model.dart';
+import 'package:adminlinks/data/repositories/user_repository.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/utils/user_avatar.dart';
 import 'package:adminlinks/utils/user_expiry.dart';
 
@@ -42,10 +46,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       _error = null;
     });
     try {
-      final users = await AppwriteService.listUsers();
+      final users = await getIt<UserRepository>().listUsers().then(
+        (r) => r.fold((_) => <UserModel>[], (u) => u),
+      );
       if (!mounted) return;
       setState(() {
-        _users = users;
+        _users = users.map((u) => u.toMap()).toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -379,7 +385,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   Widget _buildUserCard(Map<String, dynamic> user) {
     final pageTypes = _parsePageTypes(user['page_type']);
-    final isMe = user['user_id'] == SharedPrefManager.userId;
+    final isMe = user['user_id'] == getIt<UserLocalStorage>().userId;
     final expired = isUserExpired(user);
     final daysLeft = userExpiryDays(user);
     final logoUrl = user['logo_url']?.toString() ?? '';
@@ -674,10 +680,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     }
 
     setState(() => _saving = true);
-    final ok = await AppwriteService.updateUserPageTypes(
-      widget.user['id'].toString(),
-      _selected.toList(),
-    );
+    final ok = (await getIt<UserRepository>().updateUserPageTypes(
+      documentId: widget.user['id'].toString(),
+      pageTypes: _selected.toList(),
+    )).isRight();
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
@@ -700,7 +706,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final adminTypes = SharedPrefManager.userPageType;
+    final adminTypes = getIt<UserLocalStorage>().userPageType;
     final fullname = (widget.user['fullname']?.toString() ?? '').trim();
     final pathUrl = (widget.user['path_url']?.toString() ?? '').trim();
     final displayName = fullname.isNotEmpty

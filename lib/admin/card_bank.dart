@@ -1,7 +1,13 @@
 import 'dart:async';
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/core/models/bank_card_model.dart';
+import 'package:adminlinks/core/models/bank_card_model.dart';
+import 'package:adminlinks/core/models/link_catalog_model.dart';
+import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+import 'package:adminlinks/data/repositories/bank_card_repository.dart';
+import 'package:adminlinks/data/repositories/category_repository.dart';
+import 'package:adminlinks/injection.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -35,15 +41,17 @@ class _CardsScreenState extends State<CardsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final cards = await AppwriteService.getBankCards(
-        SharedPrefManager.userId,
-      );
-      final bankCats = await AppwriteService.getCategoriesByType('card');
+      final cards = await getIt<BankCardRepository>()
+          .getBankCards(getIt<UserLocalStorage>().userId)
+          .then((r) => r.fold((_) => <BankCardModel>[], (c) => c));
+      final bankCats = await getIt<CategoryRepository>()
+          .getCategoriesByType('card')
+          .then((r) => r.fold((_) => <LinkCatalogModel>[], (c) => c));
 
       if (!mounted) return;
       setState(() {
-        _bankCards = cards;
-        _bankCategories = bankCats;
+        _bankCards = cards.map((c) => c.toMap()).toList();
+        _bankCategories = bankCats.map((c) => c.toMap()).toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -100,7 +108,8 @@ class _CardsScreenState extends State<CardsScreen> {
   }
 
   // 🛡 دسترسی به کارت‌های بانکی بر اساس page_type
-  bool get _canAccessCardNumber => SharedPrefManager.canAccessCardNumber;
+  bool get _canAccessCardNumber =>
+      getIt<AccessLocalStorage>().canAccessCardNumber;
 
   // ============================================================
   // 💳 انتخاب بانک
@@ -469,7 +478,7 @@ class _CardsScreenState extends State<CardsScreen> {
                     child: CreateBankCardForm(
                       bank: bank,
                       existingCount: existingCount,
-                      initialFullname: SharedPrefManager.userFullName,
+                      initialFullname: getIt<UserLocalStorage>().userFullName,
                       onSave:
                           ({
                             required String cardNumber,
@@ -477,7 +486,7 @@ class _CardsScreenState extends State<CardsScreen> {
                             required String fullname,
                           }) async {
                             await _createBankCard(
-                              profileId: SharedPrefManager.userId,
+                              profileId: getIt<UserLocalStorage>().userId,
                               cardNumber: cardNumber,
                               shabaNumber: shabaNumber,
                               iconUrl: bank['icon_url'] ?? '',
@@ -639,7 +648,7 @@ class _CardsScreenState extends State<CardsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final newCard = await AppwriteService.createBankCard(
+      final newCard = await getIt<BankCardRepository>().createBankCard(
         profileId: profileId,
         cardNumber: cardNumber,
         shabaNumber: shabaNumber,
@@ -648,18 +657,21 @@ class _CardsScreenState extends State<CardsScreen> {
         fullname: fullname,
       );
 
-      if (newCard != null) {
-        if (!mounted) return;
-        setState(() {
-          _bankCards.add(newCard);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('کارت با موفقیت اضافه شد');
-      } else {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در افزودن کارت');
-      }
+      newCard.fold(
+        (_) {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          _showErrorSnackbar('خطا در افزودن کارت');
+        },
+        (card) {
+          if (!mounted) return;
+          setState(() {
+            _bankCards.add(card.toMap());
+            _isLoading = false;
+          });
+          _showSuccessSnackbar('کارت با موفقیت اضافه شد');
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -676,12 +688,12 @@ class _CardsScreenState extends State<CardsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.updateBankCard(
+      final success = (await getIt<BankCardRepository>().updateBankCard(
         documentId: documentId,
         cardNumber: cardNumber,
         shabaNumber: shabaNumber,
         fullname: fullname,
-      );
+      )).isRight();
 
       if (success) {
         if (!mounted) return;
@@ -713,7 +725,9 @@ class _CardsScreenState extends State<CardsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final success = await AppwriteService.deleteBankCard(documentId);
+      final success = (await getIt<BankCardRepository>().deleteBankCard(
+        documentId,
+      )).isRight();
 
       if (success) {
         if (!mounted) return;

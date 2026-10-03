@@ -3,19 +3,12 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:html' as html;
 
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/repositories/storage_repository.dart';
+import 'package:adminlinks/injection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:fluttericon/typicons_icons.dart';
-
-import 'dart:async';
-import 'dart:typed_data';
-import 'dart:html' as html;
-
-import 'package:adminlinks/admin/service/offline.dart'; // ← AppwriteService اینجاست
-import 'package:flutter/material.dart';
 import 'package:fluttericon/typicons_icons.dart';
 
 class ImagePickerWithUploadAppwrite extends StatefulWidget {
@@ -111,34 +104,37 @@ class _ImagePickerWithUploadAppwriteState
       setState(() => _isUploading = true);
 
       // ✅ آپلود به Supabase Storage
-      final result = await AppwriteService.uploadProfileImage(
+      final result = await getIt<StorageRepository>().uploadFile(
         bytes: bytes,
         fileName: file.name,
         mimeType: mimeType,
       );
 
-      if (result != null) {
-        // حذف عکس قدیمی
-        if (_currentImageUrl != null && _currentImageUrl!.isNotEmpty) {
-          final oldPath = AppwriteService.extractFileIdFromUrl(
-            _currentImageUrl!,
-          );
-          if (oldPath != null) {
-            await AppwriteService.deleteProfileImage(oldPath);
+      result.fold(
+        (_) {
+          setState(() => _isUploading = false);
+          _showSnack('❌ خطا در آپلود تصویر', Colors.red);
+        },
+        (r) async {
+          // حذف عکس قدیمی
+          if (_currentImageUrl != null && _currentImageUrl!.isNotEmpty) {
+            final oldPath = getIt<StorageRepository>().extractFilePath(
+              _currentImageUrl!,
+            );
+            if (oldPath != null) {
+              await getIt<StorageRepository>().deleteFiles(paths: [oldPath]);
+            }
           }
-        }
 
-        setState(() {
-          _currentImageUrl = result['fileUrl'];
-          _isUploading = false;
-        });
+          setState(() {
+            _currentImageUrl = r.publicUrl;
+            _isUploading = false;
+          });
 
-        widget.onImageUploaded(result['fileUrl']);
-        _showSnack('✅ تصویر با موفقیت آپلود شد', Colors.green);
-      } else {
-        setState(() => _isUploading = false);
-        _showSnack('❌ خطا در آپلود تصویر', Colors.red);
-      }
+          widget.onImageUploaded(r.publicUrl);
+          _showSnack('✅ تصویر با موفقیت آپلود شد', Colors.green);
+        },
+      );
     } catch (e) {
       setState(() => _isUploading = false);
       _showSnack('❌ خطا: ${e.toString()}', Colors.red);
@@ -175,9 +171,11 @@ class _ImagePickerWithUploadAppwriteState
     setState(() => _isDeleting = true);
 
     try {
-      final path = AppwriteService.extractFileIdFromUrl(_currentImageUrl!);
+      final path = getIt<StorageRepository>().extractFilePath(
+        _currentImageUrl!,
+      );
       if (path != null) {
-        await AppwriteService.deleteProfileImage(path);
+        await getIt<StorageRepository>().deleteFiles(paths: [path]);
       }
 
       setState(() {

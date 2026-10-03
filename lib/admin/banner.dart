@@ -4,9 +4,13 @@ import 'package:adminlinks/admin/global/multi_link_view.dart';
 import 'package:adminlinks/admin/global/multi_links.dart';
 
 import 'package:adminlinks/admin/global/expired_account_guard.dart';
-import 'package:adminlinks/admin/service/offline.dart';
-import 'package:adminlinks/admin/service/online.dart';
+import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
+import 'package:adminlinks/injection.dart';
+
 import 'package:adminlinks/admin/service/uplouad_arvan.dart';
+import 'package:adminlinks/core/models/banner_model.dart';
+import 'package:adminlinks/data/repositories/banner_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,12 +53,12 @@ class _BannersScreenState extends State<BannersScreen> {
       final newOrder = ((banner['sort_order'] ?? 0) as int) + 1;
       banner['sort_order'] = newOrder;
 
-      await AppwriteService.updateBanner(
-        documentId: banner['id'],
-        imageUrl: banner['image_url'] ?? '',
-        linkUrl: banner['link_url'],
+      await getIt<BannerRepository>().updateBanner(
+        documentId: banner['id'].toString(),
+        imageUrl: banner['image_url']?.toString() ?? '',
+        linkUrl: banner['link_url'].toString(),
         sortOrder: newOrder,
-        isActive: banner['is_active'] ?? 1,
+        isActive: (banner['is_active'] ?? 1) as int,
       );
     }
   }
@@ -108,17 +112,7 @@ class _BannersScreenState extends State<BannersScreen> {
 
   Future<bool> _checkArvanConfig() async {
     try {
-      final accessKey = SharedPrefManager.arvanAccessKey;
-      final secretKey = SharedPrefManager.arvanSecretKey;
-      final bucket = SharedPrefManager.arvanBucket;
-      final region = SharedPrefManager.arvanRegion;
-      final endpoint = SharedPrefManager.arvanEndpoint;
-
-      return accessKey.isNotEmpty &&
-          secretKey.isNotEmpty &&
-          bucket.isNotEmpty &&
-          region.isNotEmpty &&
-          endpoint.isNotEmpty;
+      return getIt<ArvanLocalStorage>().hasConfig;
     } catch (e) {
       return false;
     }
@@ -127,12 +121,12 @@ class _BannersScreenState extends State<BannersScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final banners = await AppwriteService.getBanners(
-        SharedPrefManager.userId,
-      );
+      final banners = await getIt<BannerRepository>()
+          .getBanners(getIt<UserLocalStorage>().userId)
+          .then((r) => r.fold((_) => <BannerModel>[], (b) => b));
       if (!mounted) return;
       setState(() {
-        _banners = banners;
+        _banners = banners.map((b) => b.toMap()).toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -388,29 +382,32 @@ class _BannersScreenState extends State<BannersScreen> {
         await _shiftSortOrders(fromOrder: sortOrder);
       }
 
-      final newBanner = await AppwriteService.createBanner(
-        profileId: SharedPrefManager.userId,
+      final newBanner = await getIt<BannerRepository>().createBanner(
+        profileId: getIt<UserLocalStorage>().userId,
         imageUrl: imageUrl,
-        linkUrl: linkUrl,
+        linkUrl: linkUrl ?? '',
         sortOrder: sortOrder,
         isActive: isActive,
       );
 
       if (!mounted) return;
 
-      if (newBanner != null) {
-        await _loadData();
+      newBanner.fold(
+        (_) {
+          setState(() => _isLoading = false);
+          _showErrorSnackbar('خطا در افزودن بنر');
+        },
+        (_) async {
+          await _loadData();
 
-        if (!mounted) return;
-        _showSuccessSnackbar(
-          isDuplicate
-              ? 'بنر اضافه شد و ترتیب‌ها به‌روزرسانی شد'
-              : 'بنر با موفقیت اضافه شد',
-        );
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در افزودن بنر');
-      }
+          if (!mounted) return;
+          _showSuccessSnackbar(
+            isDuplicate
+                ? 'بنر اضافه شد و ترتیب‌ها به‌روزرسانی شد'
+                : 'بنر با موفقیت اضافه شد',
+          );
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -447,13 +444,13 @@ class _BannersScreenState extends State<BannersScreen> {
         );
       }
 
-      final success = await AppwriteService.updateBanner(
+      final success = (await getIt<BannerRepository>().updateBanner(
         documentId: documentId,
         imageUrl: imageUrl,
         linkUrl: linkUrl,
         sortOrder: sortOrder,
         isActive: isActive,
-      );
+      )).isRight();
 
       if (!mounted) return;
 
@@ -480,7 +477,9 @@ class _BannersScreenState extends State<BannersScreen> {
   Future<void> _deleteBanner(String documentId) async {
     setState(() => _isLoading = true);
     try {
-      final success = await AppwriteService.deleteBanner(documentId);
+      final success = (await getIt<BannerRepository>().deleteBanner(
+        documentId,
+      )).isRight();
       if (!mounted) return;
       if (success) {
         setState(() {
@@ -1233,12 +1232,12 @@ class _BannersScreenState extends State<BannersScreen> {
     try {
       for (int i = 0; i < sortedBanners.length; i++) {
         final banner = sortedBanners[i];
-        await AppwriteService.updateBanner(
-          documentId: banner['id'],
-          imageUrl: banner['image_url'] ?? '',
-          linkUrl: banner['link_url'],
+        await getIt<BannerRepository>().updateBanner(
+          documentId: banner['id'].toString(),
+          imageUrl: banner['image_url']?.toString() ?? '',
+          linkUrl: banner['link_url'].toString(),
           sortOrder: i + 1,
-          isActive: banner['is_active'] ?? 1,
+          isActive: (banner['is_active'] ?? 1) as int,
         );
       }
       debugPrint('✅ ترتیب جدید ذخیره شد');
