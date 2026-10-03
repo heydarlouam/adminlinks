@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:adminlinks/pages/auth/auth_login.dart';
-import 'package:adminlinks/pages/global/drawer_menu.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
@@ -15,6 +14,9 @@ import 'package:adminlinks/injection.dart';
 import 'package:adminlinks/pages/global/uplouad_appwrite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
+import 'package:adminlinks/pages/global/bloc/profile_event.dart';
 import 'package:flutter/services.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
@@ -117,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         print('🔍 _refreshUserData: session saved');
 
         // 🔄 به MainScreen اطلاع بده تا منو بر اساس page_type جدید بازسازی شود
-        profileRefreshNotifier.value++;
+        context.read<ProfileBloc>().add(const ProfileRefreshed());
 
         if (!mounted) return;
         _loadUserData();

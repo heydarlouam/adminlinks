@@ -2,6 +2,8 @@ import 'package:adminlinks/pages/certificates/CertificatesScreen.dart';
 import 'package:adminlinks/pages/auth/auth_login.dart';
 import 'package:adminlinks/pages/banners/banner.dart';
 import 'package:adminlinks/pages/banners/bloc/banners_bloc.dart';
+import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
+import 'package:adminlinks/pages/global/bloc/profile_state.dart';
 import 'package:adminlinks/pages/cards/card_bank.dart';
 import 'package:adminlinks/pages/dashboard/dashboard.dart';
 import 'package:adminlinks/pages/links/links_screen.dart';
@@ -23,13 +25,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
-/// 🔄 نوتیفایر سراسری برای بازسازی منو وقتی page_type تغییر می‌کند
-/// (داشبورد بعد از سینک پروفایل این را صدا می‌زند)
-final ValueNotifier<int> profileRefreshNotifier = ValueNotifier<int>(0);
-
-/// 🔒 نوتیفایر سراسری برای قفل کردن منو هنگام همگام‌سازی پروفایل.
-/// داشبورد این را true/false می‌کند و MainScreen روی باز شدن drawer نظارت می‌کند.
-final ValueNotifier<bool> profileSyncingNotifier = ValueNotifier<bool>(false);
+// 🔄 دو ValueNotifier سراسری قدیمی (profileRefreshNotifier و
+// profileSyncingNotifier) با ProfileBloc جایگزین شدند:
+// lib/pages/global/bloc/profile_bloc.dart
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -44,39 +42,18 @@ class _MainScreenState extends State<MainScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
-  void initState() {
-    super.initState();
-    // 🔄 بازسازی منو وقتی page_type از بیرون تغییر کرد
-    profileRefreshNotifier.addListener(_onProfileRefreshed);
-    // 🔒 نظارت بر قفل همگام‌سازی
-    profileSyncingNotifier.addListener(_onSyncingChanged);
+  Widget build(BuildContext context) {
+    return BlocProvider<ProfileBloc>(
+      create: (_) => ProfileBloc(),
+      child: BlocBuilder<ProfileBloc, ProfileState>(
+        builder: (context, state) {
+          return _buildScaffold(context, state);
+        },
+      ),
+    );
   }
 
-  @override
-  void dispose() {
-    profileRefreshNotifier.removeListener(_onProfileRefreshed);
-    profileSyncingNotifier.removeListener(_onSyncingChanged);
-    super.dispose();
-  }
-
-  void _onSyncingChanged() {
-    if (!mounted) return;
-    // 🔒 اگر منو باز است و همگام‌سازی شروع شد، بلافاصله ببند
-    if (profileSyncingNotifier.value &&
-        _scaffoldKey.currentState?.isDrawerOpen == true) {
-      _scaffoldKey.currentState?.closeDrawer();
-    }
-    setState(() {});
-  }
-
-  void _onProfileRefreshed() {
-    if (!mounted) return;
-    // 🔄 تنظیمات فضای ابری (Arvan) حالا در داشبورد و از طریق
-    // `refreshProfileFromPanel` در حافظهٔ محلی ذخیره می‌شوند،
-    // بنابراین اینجا کاری برای بارگذاری نداریم — فقط بازسازی UI.
-    setState(() {});
-  }
-
+  /// 🚫 باز کردن منو در حالت همگام‌سازی مجاز نیست
   List<Map<String, dynamic>> get _menuItems {
     final access = getIt<AccessLocalStorage>();
     final items = <Map<String, dynamic>>[
@@ -231,13 +208,12 @@ class _MainScreenState extends State<MainScreen> {
 
   void _onSelectItem(int index) {
     // 🔒 در حالت همگام‌سازی اجازه‌ی جابجایی صفحه را نده
-    if (profileSyncingNotifier.value) return;
+    if (context.read<ProfileBloc>().state.isSyncing) return;
     setState(() => _selectedIndex = index);
     Navigator.of(context).pop();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildScaffold(BuildContext context, ProfileState profileState) {
     final items = _menuItems;
 
     // 🛡 اگر صفحه فعلی دیگر در لیست منو نیست (دسترسیش برداشته شده)
@@ -250,7 +226,11 @@ class _MainScreenState extends State<MainScreen> {
     final currentKey = items[_selectedIndex]['key'] as String;
     _currentKey = currentKey;
 
-    final isLocked = profileSyncingNotifier.value;
+    // 🔒 در حالت همگام‌سازی drawer بسته می‌ماند
+    final isLocked = profileState.isSyncing;
+    if (isLocked && _scaffoldKey.currentState?.isDrawerOpen == true) {
+      _scaffoldKey.currentState?.closeDrawer();
+    }
 
     return Scaffold(
       key: _scaffoldKey,
