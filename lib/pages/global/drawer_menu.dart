@@ -1,3 +1,4 @@
+import 'package:adminlinks/pages/certificates/bloc/certificate_bloc.dart';
 import 'package:adminlinks/pages/certificates/CertificatesScreen.dart';
 import 'package:adminlinks/pages/auth/auth_login.dart';
 import 'package:adminlinks/pages/banners/banner.dart';
@@ -212,7 +213,10 @@ class _MainScreenState extends State<MainScreen> {
           child: BannersScreen(onMenuPressed: openDrawer),
         );
       case 'certificates':
-        return CertificatesScreen(onMenuPressed: openDrawer);
+        return BlocProvider<CertificateBloc>(
+          create: (_) => CertificateBloc(),
+          child: CertificatesScreen(onMenuPressed: openDrawer),
+        );
       default:
         return DashboardScreen(onMenuPressed: openDrawer);
     }

@@ -1,16 +1,13 @@
-import 'dart:async';
-
+import 'package:adminlinks/pages/certificates/bloc/certificate_bloc.dart';
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/core/models/certificate_model.dart';
 import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-import 'package:adminlinks/data/repositories/certificate_repository.dart';
 import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/pages/global/uplouad_arvan.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -26,64 +23,19 @@ class CertificatesScreen extends StatefulWidget {
 }
 
 class _CertificatesScreenState extends State<CertificatesScreen> {
-  bool _isLoading = false;
-  bool _hasArvanConfig = false;
-  List<Map<String, dynamic>> _certificates = [];
+  late final CertificateBloc _bloc;
 
   @override
   void initState() {
     super.initState();
-    _checkArvanAndLoad();
+    _bloc = context.read<CertificateBloc>();
+    _bloc.add(const CertificatesLoadRequested());
   }
 
-  Future<void> _checkArvanAndLoad() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final hasArvan = await _checkArvanConfig();
-      if (!mounted) return;
-
-      setState(() {
-        _hasArvanConfig = hasArvan;
-      });
-
-      if (hasArvan) {
-        await _loadData();
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('لطفاً ابتدا تنظیمات Arvan را در پروفایل وارد کنید');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<bool> _checkArvanConfig() async {
-    try {
-      return getIt<ArvanLocalStorage>().hasConfig;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-    try {
-      final certs = await getIt<CertificateRepository>()
-          .getCertificates(getIt<UserLocalStorage>().userId)
-          .then((r) => r.fold((_) => <CertificateModel>[], (c) => c));
-      if (!mounted) return;
-      setState(() {
-        _certificates = certs.map((c) => c.toMap()).toList();
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   void _showSuccessSnackbar(String message) {
@@ -139,7 +91,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
     if (ExpiredAccountGuard.blockIfExpired(context)) return;
 
-    if (!_hasArvanConfig) {
+    if (!_bloc.state.hasArvanConfig) {
       _showErrorSnackbar('ابتدا تنظیمات Arvan را در پروفایل وارد کنید');
       return;
     }
@@ -204,13 +156,15 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   sliver: SliverToBoxAdapter(
                     child: _CertificateForm(
-                      hasArvanConfig: _hasArvanConfig,
+                      hasArvanConfig: _bloc.state.hasArvanConfig,
                       onSave: (imageUrl, nameFa, linkUrl, isActive) async {
-                        await _createCertificate(
-                          imageUrl: imageUrl,
-                          nameFa: nameFa,
-                          linkUrl: linkUrl,
-                          isActive: isActive,
+                        _bloc.add(
+                          CertificateCreated(
+                            imageUrl: imageUrl,
+                            nameFa: nameFa,
+                            linkUrl: linkUrl,
+                            isActive: isActive,
+                          ),
                         );
                       },
                     ),
@@ -288,18 +242,20 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                   sliver: SliverToBoxAdapter(
                     child: _CertificateForm(
                       certificate: cert,
-                      hasArvanConfig: _hasArvanConfig,
+                      hasArvanConfig: _bloc.state.hasArvanConfig,
                       onSave: (imageUrl, nameFa, linkUrl, isActive) async {
-                        await _updateCertificate(
-                          documentId: cert['id'],
-                          imageUrl: imageUrl,
-                          nameFa: nameFa,
-                          linkUrl: linkUrl,
-                          isActive: isActive,
+                        _bloc.add(
+                          CertificateUpdated(
+                            documentId: cert['id'],
+                            imageUrl: imageUrl,
+                            nameFa: nameFa,
+                            linkUrl: linkUrl,
+                            isActive: isActive,
+                          ),
                         );
                       },
                       onDelete: () async {
-                        await _deleteCertificate(cert['id']);
+                        _bloc.add(CertificateDeleted(cert['id']));
                       },
                     ),
                   ),
@@ -315,105 +271,6 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // ============================================================
   // 💾 CRUD
   // ============================================================
-  Future<void> _createCertificate({
-    required String imageUrl,
-    required String nameFa,
-    String? linkUrl,
-    required int isActive,
-  }) async {
-    setState(() => _isLoading = true);
-    try {
-      final newCert = await getIt<CertificateRepository>().createCertificate(
-        profileId: getIt<UserLocalStorage>().userId,
-        imageUrl: imageUrl,
-        nameFa: nameFa,
-        linkUrl: linkUrl ?? '',
-        isActive: isActive,
-      );
-      if (!mounted) return;
-      newCert.fold(
-        (_) {
-          setState(() => _isLoading = false);
-          _showErrorSnackbar('خطا در افزودن مجوز');
-        },
-        (cert) {
-          setState(() {
-            _certificates.insert(0, cert.toMap());
-            _isLoading = false;
-          });
-          _showSuccessSnackbar('مجوز با موفقیت اضافه شد');
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _updateCertificate({
-    required String documentId,
-    required String imageUrl,
-    required String nameFa,
-    String? linkUrl,
-    required int isActive,
-  }) async {
-    setState(() => _isLoading = true);
-    try {
-      final success = (await getIt<CertificateRepository>().updateCertificate(
-        documentId: documentId,
-        imageUrl: imageUrl,
-        nameFa: nameFa,
-        linkUrl: linkUrl,
-        isActive: isActive,
-      )).isRight();
-      if (!mounted) return;
-      if (success) {
-        setState(() {
-          final index = _certificates.indexWhere((c) => c['id'] == documentId);
-          if (index != -1) {
-            _certificates[index]['image_url'] = imageUrl;
-            _certificates[index]['name_fa'] = nameFa;
-            _certificates[index]['link_url'] = linkUrl;
-            _certificates[index]['is_active'] = isActive;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('مجوز با موفقیت ویرایش شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش مجوز');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _deleteCertificate(String documentId) async {
-    setState(() => _isLoading = true);
-    try {
-      final success = (await getIt<CertificateRepository>().deleteCertificate(
-        documentId,
-      )).isRight();
-      if (!mounted) return;
-      if (success) {
-        setState(() {
-          _certificates.removeWhere((c) => c['id'] == documentId);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('مجوز با موفقیت حذف شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف مجوز');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
 
   // ============================================================
   // 🎨 AppBar
@@ -450,7 +307,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           ),
           child: IconButton(
             icon: const Icon(Typicons.arrows_cw, size: 20),
-            onPressed: _checkArvanAndLoad,
+            onPressed: () => _bloc.add(const CertificatesLoadRequested()),
             tooltip: 'به‌روزرسانی',
           ),
         ),
@@ -467,14 +324,28 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : !_hasArvanConfig
-          ? _buildNoArvanState()
-          : _certificates.isEmpty
-          ? _buildEmptyState()
-          : _buildCertificatesList(),
-      floatingActionButton: _hasArvanConfig
+      body: BlocConsumer<CertificateBloc, CertificateState>(
+        listener: (context, state) {
+          final message = state.message;
+          if (message == null) return;
+          if (state.status == CertificateStatus.failure) {
+            _showErrorSnackbar(message);
+          } else {
+            _showSuccessSnackbar(message);
+          }
+        },
+        builder: (context, state) {
+          if (state.status == CertificateStatus.loading &&
+              state.certificates.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (!state.hasArvanConfig) return _buildNoArvanState();
+          return state.certificates.isEmpty
+              ? _buildEmptyState()
+              : _buildCertificatesList();
+        },
+      ),
+      floatingActionButton: _bloc.state.hasArvanConfig
           ? FloatingActionButton.extended(
               onPressed: _showAddCertificateSheet,
               backgroundColor: Colors.transparent,
@@ -650,7 +521,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // ============================================================
   Widget _buildEmptyState() {
     return RefreshIndicator(
-      onRefresh: _checkArvanAndLoad,
+      onRefresh: () async {
+        _bloc.add(const CertificatesLoadRequested());
+      },
       color: const Color(0xFF00897B),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -699,10 +572,14 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // 📋 لیست مجوزها
   // ============================================================
   Widget _buildCertificatesList() {
-    final activeCount = _certificates.where((c) => c['is_active'] == 1).length;
+    final activeCount = _bloc.state.certificates
+        .where((c) => c['is_active'] == 1)
+        .length;
 
     return RefreshIndicator(
-      onRefresh: _checkArvanAndLoad,
+      onRefresh: () async {
+        _bloc.add(const CertificatesLoadRequested());
+      },
       color: const Color(0xFF00897B),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -715,7 +592,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                 child: _buildStatCard(
                   icon: Typicons.certificate,
                   label: 'کل مجوزها',
-                  value: '${_certificates.length}',
+                  value: '${_bloc.state.certificates.length}',
                   color: const Color(0xFF00897B),
                 ),
               ),
@@ -733,7 +610,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           const SizedBox(height: 16),
 
           // لیست
-          ..._certificates.map((cert) => _buildCertificateCard(cert)),
+          ..._bloc.state.certificates.map(
+            (cert) => _buildCertificateCard(cert),
+          ),
         ],
       ),
     );
