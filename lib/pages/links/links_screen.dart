@@ -1,21 +1,17 @@
 import 'dart:async';
 
 import 'package:adminlinks/pages/links/address.dart';
+import 'package:adminlinks/pages/links/bloc/links_bloc.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/core/models/link_catalog_model.dart';
-import 'package:adminlinks/core/models/link_model.dart';
 import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-import 'package:adminlinks/data/repositories/category_repository.dart';
-import 'package:adminlinks/data/repositories/link_repository.dart';
 import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/pages/global/uplouad_arvan.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -31,9 +27,11 @@ class LinksScreen extends StatefulWidget {
 }
 
 class _LinksScreenState extends State<LinksScreen> {
-  bool _isLoading = false;
-  List<Map<String, dynamic>> _userLinks = [];
-  List<Map<String, dynamic>> _categories = [];
+  late final LinksBloc _bloc;
+
+  List<Map<String, dynamic>> get _userLinks => _bloc.state.links;
+  List<Map<String, dynamic>> get _categories => _bloc.state.categories;
+  bool get _isLoading => _bloc.state.status == LinksStatus.loading;
 
   final List<String> _types = [
     'social',
@@ -74,36 +72,18 @@ class _LinksScreenState extends State<LinksScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _bloc = context.read<LinksBloc>();
+    _bloc.add(const LinksLoadRequested());
+  }
+
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final links = await getIt<LinkRepository>()
-          .getProfileLinks(getIt<UserLocalStorage>().userId)
-          .then((r) => r.fold((_) => <LinkModel>[], (l) => l));
-
-      final allCategories = <Map<String, dynamic>>[];
-      for (final type in _types) {
-        final cats = await getIt<CategoryRepository>()
-            .getCategoriesByType(type)
-            .then((r) => r.fold((_) => <LinkCatalogModel>[], (c) => c));
-        allCategories.addAll(cats.map((c) => c.toMap()));
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _userLinks = links.map((l) => l.toMap()).toList();
-        _categories = allCategories;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
+    _bloc.add(const LinksLoadRequested());
   }
 
   void _showSuccessSnackbar(String message) {
@@ -142,14 +122,6 @@ class _LinksScreenState extends State<LinksScreen> {
         duration: const Duration(seconds: 3),
       ),
     );
-  }
-
-  void _showSnackbar(String title, String message, {bool isError = false}) {
-    if (isError) {
-      _showErrorSnackbar(message);
-    } else {
-      _showSuccessSnackbar(message);
-    }
   }
 
   // 🛡 دسترسی‌ها بر اساس page_type
@@ -807,37 +779,15 @@ class _LinksScreenState extends State<LinksScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
-
-    try {
-      final newLink = await getIt<LinkRepository>().createProfileLink(
+    _bloc.add(
+      LinkCreated(
         profileId: profileId,
         iconUrl: iconUrl,
         nameFa: nameFa,
         linkUrl: linkUrl,
         type: type,
-      );
-
-      newLink.fold(
-        (_) {
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-          _showErrorSnackbar('خطا در افزودن لینک');
-        },
-        (link) {
-          if (!mounted) return;
-          setState(() {
-            _userLinks.add(link.toMap());
-            _isLoading = false;
-          });
-          _showSuccessSnackbar('لینک با موفقیت اضافه شد');
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
+      ),
+    );
   }
 
   Future<void> _updateLinkWithImage({
@@ -856,40 +806,14 @@ class _LinksScreenState extends State<LinksScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<LinkRepository>().updateProfileLink(
+    _bloc.add(
+      LinkUpdated(
         documentId: documentId,
         nameFa: nameFa,
         linkUrl: linkUrl,
         iconUrl: iconUrl,
-      )).isRight();
-
-      if (success) {
-        if (!mounted) return;
-        setState(() {
-          final index = _userLinks.indexWhere(
-            (link) => link['id'] == documentId,
-          );
-          if (index != -1) {
-            _userLinks[index]['name_fa'] = nameFa;
-            _userLinks[index]['link_url'] = linkUrl;
-            _userLinks[index]['icon_url'] = iconUrl;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('لینک با موفقیت ویرایش شد');
-      } else {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش لینک');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
+      ),
+    );
   }
 
   Future<void> _deleteLink(String documentId) async {
@@ -903,30 +827,7 @@ class _LinksScreenState extends State<LinksScreen> {
       return;
     }
 
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<LinkRepository>().deleteProfileLink(
-        documentId,
-      )).isRight();
-
-      if (success) {
-        if (!mounted) return;
-        setState(() {
-          _userLinks.removeWhere((link) => link['id'] == documentId);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('لینک با موفقیت حذف شد');
-      } else {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف لینک');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
+    _bloc.add(LinkDeleted(documentId));
   }
 
   // ============================================================
@@ -978,54 +879,71 @@ class _LinksScreenState extends State<LinksScreen> {
   // ============================================================
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _buildLinksBody(),
-      floatingActionButton: _canAccessLink
-          ? FloatingActionButton.extended(
-              onPressed: _showAddLinkBottomSheet,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
-              label: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF3949AB), Color(0xFF5C6BC0)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF3949AB).withOpacity(0.4),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
+    return BlocConsumer<LinksBloc, LinksState>(
+      listener: (context, state) {
+        if (state.message != null) {
+          if (state.status == LinksStatus.failure) {
+            _showErrorSnackbar(state.message!);
+          } else {
+            _showSuccessSnackbar(state.message!);
+          }
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          appBar: _buildAppBar(),
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _buildLinksBody(),
+          floatingActionButton: _canAccessLink
+              ? FloatingActionButton.extended(
+                  onPressed: _showAddLinkBottomSheet,
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  label: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Typicons.plus_outline, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'افزودن لینک',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF3949AB), Color(0xFF5C6BC0)],
                       ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF3949AB).withOpacity(0.4),
+                          blurRadius: 15,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            )
-          : null,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Typicons.plus_outline,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'افزودن لینک',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : null,
+        );
+      },
     );
   }
 

@@ -10,6 +10,7 @@ import 'package:adminlinks/pages/cards/card_bank.dart';
 import 'package:adminlinks/pages/dashboard/bloc/dashboard_bloc.dart';
 import 'package:adminlinks/pages/dashboard/dashboard.dart';
 import 'package:adminlinks/pages/links/links_screen.dart';
+import 'package:adminlinks/pages/links/bloc/links_bloc.dart';
 import 'package:adminlinks/pages/portfolio/Portfolio.dart';
 import 'package:adminlinks/pages/portfolio/bloc/portfolio_bloc.dart';
 import 'package:adminlinks/pages/menu/menu.dart';
@@ -197,7 +198,10 @@ class _MainScreenState extends State<MainScreen> {
           child: ProfileScreen(onMenuPressed: openDrawer),
         );
       case 'links':
-        return LinksScreen(onMenuPressed: openDrawer);
+        return BlocProvider<LinksBloc>(
+          create: (_) => LinksBloc(),
+          child: LinksScreen(onMenuPressed: openDrawer),
+        );
       case 'cards':
         return BlocProvider<CardBloc>(
           create: (_) => CardBloc(),
