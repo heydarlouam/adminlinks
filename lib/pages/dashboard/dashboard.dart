@@ -16,6 +16,7 @@ import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:adminlinks/pages/dashboard/bloc/dashboard_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_event.dart';
 import 'package:flutter/services.dart';
@@ -36,13 +37,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // متغیرهای QR Code
   // ============================================================
   String _qrImageUrl = '';
-  String _qrData = '';
-  bool _isLoading = false;
-  String? _qrErrorMessage;
   bool _decoderReady = false;
 
-  // 🔒 وضعیت همگام‌سازی اولیه: تا اتمام آن منو قفل و داشبورد شیمر می‌شود
-  bool _isSyncing = true;
+  late final DashboardBloc _bloc;
 
   @override
   void initState() {
@@ -55,6 +52,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refreshWithLock();
     });
+  }
+
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   // ============================================================
@@ -78,7 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// 🔒 نسخه‌ی قابل استفاده در UI: منو را قفل و شیمر را روشن می‌کند.
   Future<void> _refreshWithLock() async {
-    setState(() => _isSyncing = true);
+    _bloc.add(const DashboardSyncRequested());
     context.read<ProfileBloc>().add(
       const ProfileSyncingChanged(isSyncing: true),
     );
@@ -88,13 +91,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context.read<ProfileBloc>().add(
         const ProfileSyncingChanged(isSyncing: false),
       );
-      if (mounted) setState(() => _isSyncing = false);
     }
   }
 
   /// 🚫 باز کردن منو در حالت همگام‌سازی مجاز نیست
   void _onMenuPressed() {
-    if (!mounted || _isSyncing) return;
+    if (!mounted || _bloc.isSyncing) return;
     widget.onMenuPressed?.call();
   }
 
@@ -146,11 +148,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       print('📄 نام فایل: ${file.name}');
       print('📏 حجم: ${file.size} bytes');
 
-      setState(() {
-        _isLoading = true;
-        _qrErrorMessage = null;
-        _qrData = '';
-      });
+      _bloc.add(const DashboardQrScanStarted());
 
       final urlReader = html.FileReader();
       urlReader.readAsDataUrl(file);
@@ -162,23 +160,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       print('✅ عکس نمایش داده شد');
 
       await _scanQRCodeLocal(file);
-
-      setState(() {
-        _isLoading = false;
-      });
       print('🏁 فرآیند کامل شد');
     } catch (e) {
       print('❌ خطا: $e');
-      setState(() {
-        _isLoading = false;
-        _qrErrorMessage = 'خطا در خواندن عکس: $e';
-      });
+      _bloc.add(DashboardQrScanFailed('خطا در خواندن عکس: $e'));
     }
   }
 
   Future<void> _scanQRCodeLocal(html.File file) async {
     try {
-      print('🔍 شروع اسکن QR Code با ZXing (آفلاین)...');
+      _bloc.add(const DashboardQrScanStarted());
 
       final jsCode = '''
       (function(file) {
@@ -208,24 +199,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       final result = await completer.future;
       print('✅ QR Code خوانده شد: $result');
-      setState(() {
-        _qrData = result;
-        _qrErrorMessage = null;
-      });
+      _bloc.add(DashboardQrScanCompleted(result));
     } catch (e) {
       print('❌ خطا در اسکن QR Code: $e');
-      setState(() {
-        _qrData = '';
-        _qrErrorMessage = 'QR Code پیدا نشد یا تصویر نامعتبر است';
-      });
+      _bloc.add(
+        const DashboardQrScanFailed('QR Code پیدا نشد یا تصویر نامعتبر است'),
+      );
     }
   }
 
   void _copyQRData() {
-    if (_qrData.isEmpty) return;
+    final qrData = _bloc.state.qrData;
+    if (qrData.isEmpty) return;
 
     html.window.navigator.clipboard
-        ?.writeText(_qrData)
+        ?.writeText(qrData)
         .then((_) {
           _showInfoSnackbar('✅ اطلاعات QR کد کپی شد', Colors.green);
         })
@@ -235,11 +223,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _clearQRData() {
-    setState(() {
-      _qrImageUrl = '';
-      _qrData = '';
-      _qrErrorMessage = null;
-    });
+    setState(() => _qrImageUrl = '');
+    _bloc.add(const DashboardQrCleared());
   }
 
   // ============================================================
@@ -251,7 +236,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       leading: IconButton(
         icon: const Icon(Typicons.menu),
         onPressed: _onMenuPressed,
-        tooltip: _isSyncing ? 'در حال دریافت اطلاعات...' : 'منو',
+        tooltip: _bloc.isSyncing ? 'در حال دریافت اطلاعات...' : 'منو',
       ),
       title: const Text(
         'داشبورد',
@@ -717,7 +702,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              if (_qrImageUrl.isNotEmpty || _qrData.isNotEmpty)
+              if (_qrImageUrl.isNotEmpty || _bloc.state.qrData.isNotEmpty)
                 IconButton(
                   icon: const Icon(
                     Typicons.cancel_circled,
@@ -807,7 +792,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
 
-          if (_isLoading)
+          if (_bloc.state.qrStatus == QrScanStatus.scanning)
             const Padding(
               padding: EdgeInsets.only(top: 12),
               child: Row(
@@ -827,7 +812,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
 
-          if (_qrErrorMessage != null)
+          if (_bloc.state.qrErrorMessage != null)
             Container(
               margin: const EdgeInsets.only(top: 12),
               padding: const EdgeInsets.all(12),
@@ -842,7 +827,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _qrErrorMessage!,
+                      _bloc.state.qrErrorMessage!,
                       style: TextStyle(
                         color: Colors.red.shade700,
                         fontSize: 12,
@@ -853,7 +838,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
 
-          if (_qrData.isNotEmpty) ...[
+          if (_bloc.state.qrData.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -913,7 +898,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       border: Border.all(color: Colors.grey.shade200),
                     ),
                     child: SelectableText(
-                      _qrData,
+                      _bloc.state.qrData,
                       style: const TextStyle(
                         fontSize: 12,
                         height: 1.6,
@@ -1080,7 +1065,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
 
             // 🔒 لایه‌ی شیمر تا اتمام همگام‌سازی اولیه
-            if (_isSyncing) _buildSyncingOverlay(),
+            if (_bloc.isSyncing) _buildSyncingOverlay(),
           ],
         ),
       ),
