@@ -137,14 +137,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
-  void _showSnackbar(String title, String message, {bool isError = false}) {
-    if (isError) {
-      _showErrorSnackbar(message);
-    } else {
-      _showSuccessSnackbar(message);
-    }
-  }
-
   // ============================================================
   // ✏️ ویرایش زمان نوبت
   // ============================================================

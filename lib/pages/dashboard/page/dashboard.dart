@@ -11,7 +11,7 @@ import 'package:adminlinks/data/repositories/user_repository.dart';
 import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/pages/users/bloc/user_management_bloc.dart';
-import 'package:adminlinks/pages/users/user_management.dart';
+import 'package:adminlinks/pages/users/page/user_management.dart';
 import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

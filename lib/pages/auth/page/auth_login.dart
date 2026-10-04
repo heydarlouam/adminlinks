@@ -1,5 +1,5 @@
 import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
-import 'package:adminlinks/pages/auth/register_screen.dart';
+import 'package:adminlinks/pages/auth/page/register_screen.dart';
 import 'package:adminlinks/pages/global/drawer_menu.dart';
 
 import 'package:flutter/material.dart';

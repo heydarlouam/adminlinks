@@ -1,9 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/network/error_handler.dart';
-import '../../core/network/exceptions.dart';
 import '../../core/network/failures.dart';
 import '../datasources/local/local_storage_data_source.dart';
 import '../datasources/remote/auth_remote_data_source.dart';

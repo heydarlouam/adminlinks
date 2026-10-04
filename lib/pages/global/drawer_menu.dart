@@ -1,22 +1,22 @@
 import 'package:adminlinks/pages/certificates/bloc/certificate_bloc.dart';
-import 'package:adminlinks/pages/certificates/CertificatesScreen.dart';
-import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/certificates/page/certificates_screen.dart';
+import 'package:adminlinks/pages/auth/page/auth_login.dart';
 import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
-import 'package:adminlinks/pages/banners/banner.dart';
+import 'package:adminlinks/pages/banners/page/banner.dart';
 import 'package:adminlinks/pages/banners/bloc/banners_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_state.dart';
 import 'package:adminlinks/pages/cards/bloc/card_bloc.dart';
-import 'package:adminlinks/pages/cards/card_bank.dart';
+import 'package:adminlinks/pages/cards/page/card_bank.dart';
 import 'package:adminlinks/pages/dashboard/bloc/dashboard_bloc.dart';
-import 'package:adminlinks/pages/dashboard/dashboard.dart';
-import 'package:adminlinks/pages/links/links_screen.dart';
+import 'package:adminlinks/pages/dashboard/page/dashboard.dart';
+import 'package:adminlinks/pages/links/page/links_screen.dart';
 import 'package:adminlinks/pages/links/bloc/links_bloc.dart';
-import 'package:adminlinks/pages/portfolio/Portfolio.dart';
+import 'package:adminlinks/pages/portfolio/page/portfolio_screen.dart';
 import 'package:adminlinks/pages/portfolio/bloc/portfolio_bloc.dart';
-import 'package:adminlinks/pages/menu/menu.dart';
+import 'package:adminlinks/pages/menu/page/menu.dart';
 import 'package:adminlinks/pages/menu/bloc/menu_bloc.dart';
-import 'package:adminlinks/pages/profile/profile.dart';
+import 'package:adminlinks/pages/profile/page/profile.dart';
 import 'package:adminlinks/pages/profile/bloc/profile_section_bloc.dart';
 import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
@@ -25,9 +25,9 @@ import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/pages/appointments/bloc/appointment_bloc.dart';
-import 'package:adminlinks/pages/appointments/appointments.dart';
+import 'package:adminlinks/pages/appointments/page/appointments.dart';
 import 'package:adminlinks/pages/working_hours/bloc/working_hours_bloc.dart';
-import 'package:adminlinks/pages/working_hours/working_hours.dart';
+import 'package:adminlinks/pages/working_hours/page/working_hours.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -305,7 +305,6 @@ class _MainScreenState extends State<MainScreen> {
                     return _buildSectionDivider('مدیریت محتوا');
                   }
 
-                  final itemIndex = index == 0 ? 0 : index - 1;
                   // index 0 = داشبورد
                   // index 1 = divider
                   // index 2 = پروفایل

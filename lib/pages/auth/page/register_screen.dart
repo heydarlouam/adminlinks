@@ -1,4 +1,4 @@
-import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/auth/page/auth_login.dart';
 import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 
 import 'package:flutter/material.dart';
@@ -267,6 +267,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
+          // ignore: deprecated_member_use
           color: Colors.white.withOpacity(opacity),
         ),
       ),

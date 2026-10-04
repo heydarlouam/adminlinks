@@ -1,4 +1,4 @@
-import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/auth/page/auth_login.dart';
 import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 import 'package:adminlinks/pages/global/drawer_menu.dart';
 

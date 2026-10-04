@@ -9,5 +9,6 @@ import 'injection.config.dart';
 /// Supabase و SharedPreferences در `main.dart` فراخوانی می‌شود.
 final GetIt getIt = GetIt.instance;
 
+// ignore: deprecated_member_use
 @InjectableInit(preferRelativeImports: true, usesNullSafety: true)
 Future<void> configureDependencies() async => getIt.init();

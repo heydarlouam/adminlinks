@@ -150,26 +150,30 @@ lib/
 │   │   │                        #   ExpiryLocalStorage، LocalDataSource
 │   │   └── remote/              # ۱۲ دیتاسورس (auth، user، link، banner، ...)
 │   └── repositories/            # ۱۲ ریپازیتوری
-├── admin/
-│   ├── dashboard.dart           # داشبورد (+ شیمر همگام‌سازی)
-│   ├── drawer_menu.dart         # منوی کشویی + کنترل دسترسی صفحات
-│   ├── auth_login.dart          # ورود
-│   ├── register_screen.dart     # ثبت‌نام
-│   ├── profile.dart             # پروفایل
-│   ├── card_bank.dart           # کارت‌های بانکی
-│   ├── banner.dart              # بنرها
-│   ├── CertificatesScreen.dart  # مجوزها
-│   ├── user_management.dart     # مدیریت کاربران (ادمین)
-│   ├── global/                  # expired_account_guard، multi_link_view، open_url_*
-│   ├── link/                    # لینک‌ها و آدرس‌ها
-│   ├── menu_portfolio/          # منوها و نمونه‌کارها
-│   ├── workinghours_appointments/  # ساعات کاری و نوبت‌ها
-│   └── service/
-│       ├── offline.dart         # ⚰️ SharedPrefManager — منسوخ و کامنت‌شده
-│       ├── online.dart          # AppwriteService (تمام فراخوانی‌های Supabase)
-│       ├── pick_file.dart       # انتخاب فایل وب
-│       ├── uplouad_arvan.dart   # آپلود روی Arvan (ImagePickerWithUpload)
-│       └── uplouad_appwrite.dart # آپلود Appwrite (ImagePickerWithUploadAppwrite)
+├── pages/                       # هر بخش در سه پوشه‌ی bloc/ page/ widgets/
+│   ├── appointments/            # نوبت‌ها        → bloc · page/appointments
+│   ├── auth/                    # ورود و ثبت‌نام → bloc · page/auth_login · page/register_screen
+│   ├── banners/                 # بنرها          → bloc · page/banner · widgets/banner_form
+│   ├── cards/                   # کارت‌های بانکی  → bloc · page/card_bank · widgets/card_forms
+│   ├── certificates/            # مجوزها         → bloc · page/certificates_screen · widgets/certificate_form
+│   ├── dashboard/               # داشبورد        → bloc · page/dashboard
+│   ├── global/                  # ابزارهای مشترک: drawer_menu، app_bar، expired_account_guard،
+│   │                            #   multi_link_view، multi_links، open_url_*، pick_file،
+│   │                            #   uplouad_arvan، uplouad_appwrite + bloc/profile_*
+│   ├── links/                   # لینک‌ها و آدرس‌ها → bloc · page/links_screen
+│   │                            #   · widgets/link_forms · widgets/address_forms
+│   ├── menu/                    # منوها           → bloc(menu + category_item) · page/menu
+│   │                            #   · page/category_items · widgets/category_forms · widgets/item_forms
+│   ├── portfolio/               # نمونه‌کارها     → bloc · page/portfolio_screen
+│   ├── profile/                 # پروفایل         → bloc · page/profile · widgets/edit_field_bottom_sheet
+│   ├── service/                 # سرویس‌های زیرساخت
+│   │   └── page/
+│   │       ├── offline.dart     # ⚰️ SharedPrefManager — منسوخ و کامنت‌شده
+│   │       └── online.dart      # AppwriteService (تمام فراخوانی‌های Supabase)
+│   ├── users/                   # مدیریت کاربران (ادمین) → bloc · page/user_management
+│   │                            #   · widgets/user_detail_screen
+│   └── working_hours/           # ساعات کاری      → bloc · page/working_hours
+│                                #   · widgets/edit_working_hour_sheet
 └── utils/
     ├── date_utils.dart          # تاریخ شمسی
     ├── expiry_utils.dart        # محاسبه اعتبار

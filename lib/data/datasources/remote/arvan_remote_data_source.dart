@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:adminlinks/core/models/arvan_config_model.dart';
@@ -66,10 +65,5 @@ class ArvanRemoteDataSourceImpl implements ArvanRemoteDataSource {
 
     final publicUrl = '${config.publicBaseUrl}/$objectName';
     return publicUrl;
-  }
-
-  /// تبدیل لیست بایت به رشته برای لاگ‌گیری.
-  String _bytesToString(Uint8List bytes) {
-    return utf8.decode(bytes, allowMalformed: true);
   }
 }

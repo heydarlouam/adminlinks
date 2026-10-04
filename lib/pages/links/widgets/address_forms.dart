@@ -1,5 +1,3 @@
-
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -17,9 +15,9 @@ class CreateAddressForm extends StatefulWidget {
   final Map<String, dynamic> category;
   final int existingCount;
   final Future<void> Function({
-  required String nameFa,
-  required String linkUrl,
-  required String iconUrl,
+    required String nameFa,
+    required String linkUrl,
+    required String iconUrl,
   })
   onSave;
 
@@ -64,7 +62,6 @@ class _CreateAddressFormState extends State<CreateAddressForm> {
   String _detectProviderFromCategory(Map<String, dynamic> category) {
     final nameFa = (category['name_fa'] ?? '').toString().toLowerCase();
     final iconUrl = (category['icon_url'] ?? '').toString().toLowerCase();
-    final type = (category['type'] ?? '').toString().toLowerCase();
     final subtype = (category['subtype'] ?? '').toString().toLowerCase();
 
     // چک کردن نام فارسی
@@ -116,8 +113,8 @@ class _CreateAddressFormState extends State<CreateAddressForm> {
       final providerChanged = newProvider != _provider;
       final locationChanged =
           _pickedLocation == null ||
-              _pickedLocation!.latitude != newLocation.latitude ||
-              _pickedLocation!.longitude != newLocation.longitude;
+          _pickedLocation!.latitude != newLocation.latitude ||
+          _pickedLocation!.longitude != newLocation.longitude;
 
       if (providerChanged || locationChanged) {
         _isUpdatingFromListener = true;
@@ -160,7 +157,7 @@ class _CreateAddressFormState extends State<CreateAddressForm> {
         lat: result.point.latitude,
         lng: result.point.longitude,
         provider:
-        _provider, // ✅ مهم: از _provider استفاده کن نه result.provider
+            _provider, // ✅ مهم: از _provider استفاده کن نه result.provider
       );
 
       print('🔗 Generated URL for $_provider: $newUrl');
@@ -312,7 +309,7 @@ class _CreateAddressFormState extends State<CreateAddressForm> {
                 Expanded(
                   child: Text(
                     '${_pickedLocation!.latitude.toStringAsFixed(6)}, '
-                        '${_pickedLocation!.longitude.toStringAsFixed(6)}',
+                    '${_pickedLocation!.longitude.toStringAsFixed(6)}',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -356,13 +353,13 @@ class _CreateAddressFormState extends State<CreateAddressForm> {
             ),
             child: _isSaving
                 ? const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
                 : const Text('ایجاد آدرس', style: TextStyle(fontSize: 16)),
           ),
         ),
@@ -371,7 +368,6 @@ class _CreateAddressFormState extends State<CreateAddressForm> {
     );
   }
 }
-
 
 class MapUtils {
   /// ✅ تشخیص پلتفرم از روی URL با اولویت‌بندی دقیق
@@ -723,7 +719,7 @@ class MapUtils {
   }) {
     // ✅ چک نهایی برای اطمینان از provider معتبر
     final validProvider =
-    ['google', 'balad', 'neshan', 'waze'].contains(provider)
+        ['google', 'balad', 'neshan', 'waze'].contains(provider)
         ? provider
         : 'google';
 
@@ -760,14 +756,12 @@ class MapUtils {
   }
 }
 
-
 class MapResult {
   final LatLng point;
   final String provider;
 
   MapResult({required this.point, required this.provider});
 }
-
 
 class MapPickerScreen extends StatefulWidget {
   final double? initialLatitude;
@@ -848,12 +842,12 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
               (data['value'] as List)
                   .map(
                     (item) => {
-                  'title': item['title']?.toString() ?? '',
-                  'address': item['address']?.toString() ?? '',
-                  'lat': (item['geom']?['coordinates']?[1] ?? 0).toDouble(),
-                  'lng': (item['geom']?['coordinates']?[0] ?? 0).toDouble(),
-                },
-              )
+                      'title': item['title']?.toString() ?? '',
+                      'address': item['address']?.toString() ?? '',
+                      'lat': (item['geom']?['coordinates']?[1] ?? 0).toDouble(),
+                      'lng': (item['geom']?['coordinates']?[0] ?? 0).toDouble(),
+                    },
+                  )
                   .toList(),
             );
           });
@@ -947,7 +941,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
             children: [
               TileLayer(
                 urlTemplate:
-                'https://map.ir/shiveh/xyz/1_2.0.0/Shiveh:Shiveh@EPSG:3857@png/{z}/{x}/{y}.png'
+                    'https://map.ir/shiveh/xyz/1_2.0.0/Shiveh:Shiveh@EPSG:3857@png/{z}/{x}/{y}.png'
                     '?x-api-key=$apiKey',
               ),
             ],
@@ -985,31 +979,31 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                       ),
                       prefixIcon: _isSearching
                           ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      )
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
                           : IconButton(
-                        icon: const Icon(
-                          Typicons.search,
-                          color: Colors.blue,
-                        ),
-                        onPressed: () =>
-                            _searchLocation(_searchController.text),
-                      ),
+                              icon: const Icon(
+                                Typicons.search,
+                                color: Colors.blue,
+                              ),
+                              onPressed: () =>
+                                  _searchLocation(_searchController.text),
+                            ),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
-                        icon: const Icon(
-                          Typicons.cancel_outline,
-                          color: Colors.grey,
-                        ),
-                        onPressed: _clearSearch,
-                      )
+                              icon: const Icon(
+                                Typicons.cancel_outline,
+                                color: Colors.grey,
+                              ),
+                              onPressed: _clearSearch,
+                            )
                           : null,
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
@@ -1337,13 +1331,12 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
   }
 }
 
-
 class EditAddressForm extends StatefulWidget {
   final Map<String, dynamic> address;
   final Future<void> Function({
-  required String nameFa,
-  required String linkUrl,
-  required String iconUrl,
+    required String nameFa,
+    required String linkUrl,
+    required String iconUrl,
   })
   onSave;
   final Future<void> Function() onDelete;
@@ -1418,8 +1411,8 @@ class _EditAddressFormState extends State<EditAddressForm> {
       final providerChanged = newProvider != _provider;
       final locationChanged =
           _pickedLocation == null ||
-              _pickedLocation!.latitude != newLocation.latitude ||
-              _pickedLocation!.longitude != newLocation.longitude;
+          _pickedLocation!.latitude != newLocation.latitude ||
+          _pickedLocation!.longitude != newLocation.longitude;
 
       if (providerChanged || locationChanged) {
         _isUpdatingFromListener = true;
@@ -1574,7 +1567,7 @@ class _EditAddressFormState extends State<EditAddressForm> {
                 Expanded(
                   child: Text(
                     '${_pickedLocation!.latitude.toStringAsFixed(6)}, '
-                        '${_pickedLocation!.longitude.toStringAsFixed(6)}',
+                    '${_pickedLocation!.longitude.toStringAsFixed(6)}',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -1666,13 +1659,13 @@ class _EditAddressFormState extends State<EditAddressForm> {
                 ),
                 child: _isSaving
                     ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Text('ذخیره تغییرات'),
               ),
             ),

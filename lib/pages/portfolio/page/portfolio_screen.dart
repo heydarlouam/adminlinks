@@ -1,5 +1,5 @@
-import 'package:adminlinks/pages/menu/category.dart';
-import 'package:adminlinks/pages/menu/category_items.dart';
+import 'package:adminlinks/pages/menu/widgets/category_forms.dart';
+import 'package:adminlinks/pages/menu/page/category_items.dart';
 import 'package:adminlinks/pages/menu/bloc/category_item_bloc.dart';
 import 'package:adminlinks/pages/portfolio/bloc/portfolio_bloc.dart';
 import 'package:adminlinks/pages/global/expired_account_guard.dart';

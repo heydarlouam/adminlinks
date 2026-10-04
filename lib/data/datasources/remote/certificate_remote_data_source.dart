@@ -1,6 +1,5 @@
 import 'package:adminlinks/core/models/certificate_model.dart';
 import 'package:adminlinks/core/network/api_client.dart';
-import 'package:adminlinks/core/network/api_client.dart';
 import 'package:injectable/injectable.dart';
 
 /// 🎓 دیتاسورسِ آنلاینِ گواهی‌ها (جدول `certificates`).
