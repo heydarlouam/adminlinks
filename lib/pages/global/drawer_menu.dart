@@ -15,6 +15,7 @@ import 'package:adminlinks/pages/portfolio/bloc/portfolio_bloc.dart';
 import 'package:adminlinks/pages/menu/menu.dart';
 import 'package:adminlinks/pages/menu/bloc/menu_bloc.dart';
 import 'package:adminlinks/pages/profile/profile.dart';
+import 'package:adminlinks/pages/profile/bloc/profile_section_bloc.dart';
 import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 
@@ -191,7 +192,10 @@ class _MainScreenState extends State<MainScreen> {
           child: DashboardScreen(onMenuPressed: openDrawer),
         );
       case 'profile':
-        return ProfileScreen(onMenuPressed: openDrawer);
+        return BlocProvider<ProfileSectionBloc>(
+          create: (_) => ProfileSectionBloc(),
+          child: ProfileScreen(onMenuPressed: openDrawer),
+        );
       case 'links':
         return LinksScreen(onMenuPressed: openDrawer);
       case 'cards':

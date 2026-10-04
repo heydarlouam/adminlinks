@@ -1,26 +1,14 @@
-import 'dart:async';
-
 import 'package:adminlinks/pages/auth/auth_login.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-
-import 'package:adminlinks/core/models/user_model.dart';
-import 'package:adminlinks/data/datasources/local/local_storage_data_source.dart';
-import 'package:adminlinks/data/repositories/auth_repository.dart';
-import 'package:adminlinks/data/repositories/user_repository.dart';
-import 'package:adminlinks/injection.dart';
+import 'package:adminlinks/pages/profile/bloc/profile_section_bloc.dart';
 
 import 'package:adminlinks/pages/global/uplouad_appwrite.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
-import 'package:adminlinks/pages/global/bloc/profile_event.dart';
 import 'package:flutter/services.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
@@ -34,25 +22,19 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _isLoading = false;
-  bool _isLoggedIn = false;
+  late final ProfileSectionBloc _bloc;
 
-  String _userFullName = '';
-  String _userBrandName = '';
-  String _userPhone = '';
-  String _userPathUrl = '';
-  String _userLogoUrl = '';
-  String _userBio = '';
-  String _userDomainUrl = '';
-  String _userFont = 'vazir';
-  List<String> _userPageType = [];
-  int _userVisit = 0;
-  bool _userChangeLogoColor = false;
-  bool _userSaveContact = false;
-  bool _userViewPhoneNumber = false;
-  String _userExpireDate = '';
-  String _userCreatedAt = '';
-  String _documentId = '';
+  String get _userFullName => _bloc.state.userFullName;
+  String get _userBrandName => _bloc.state.userBrandName;
+  String get _userPhone => _bloc.state.userPhone;
+  String get _userPathUrl => _bloc.state.userPathUrl;
+  String get _userLogoUrl => _bloc.state.userLogoUrl;
+  String get _userBio => _bloc.state.userBio;
+  String get _userDomainUrl => _bloc.state.userDomainUrl;
+  String get _userFont => _bloc.state.userFont;
+  bool get _userChangeLogoColor => _bloc.state.userChangeLogoColor;
+  bool get _userSaveContact => _bloc.state.userSaveContact;
+  bool get _userViewPhoneNumber => _bloc.state.userViewPhoneNumber;
 
   static const String _fieldFullname = 'fullname';
   static const String _fieldBrandName = 'brand_name';
@@ -67,73 +49,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _checkLoginStatus();
-    _refreshUserData();
+    _bloc = context.read<ProfileSectionBloc>();
+    _bloc.add(const ProfileSectionLoadRequested());
+    _bloc.add(const ProfileSectionRefreshRequested());
   }
 
-  void _checkLoginStatus() {
-    setState(() {
-      _isLoggedIn = getIt<UserLocalStorage>().isLoggedIn;
-      if (_isLoggedIn) {
-        _loadUserData();
-      }
-    });
-  }
-
-  void _loadUserData() {
-    final user = getIt<UserLocalStorage>();
-    setState(() {
-      _userFullName = user.userFullName;
-      _userBrandName = user.userBrandName;
-      _userPhone = user.userPhone;
-      _userPathUrl = user.userPathUrl;
-      _userLogoUrl = user.userLogoUrl;
-      _userBio = user.userBio;
-      _userDomainUrl = user.userDomainUrl;
-      _userFont = user.userFont;
-      _userPageType = user.userPageType;
-      _userVisit = user.userVisit;
-      _userChangeLogoColor = user.userChangeLogoColor;
-      _userSaveContact = user.userSaveContact;
-      _userViewPhoneNumber = user.userViewPhoneNumber;
-      _userExpireDate = user.userExpireDate;
-      _userCreatedAt = user.userCreatedAt;
-      _documentId = user.documentId;
-    });
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   Future<void> _refreshUserData() async {
-    try {
-      print('🔍 _refreshUserData: START');
-
-      final current = getIt<UserLocalStorage>();
-      final user = await getIt<UserRepository>()
-          .findUserByPathUrl(current.userPathUrl)
-          .then((r) => r.fold((_) => null, (u) => u));
-
-      print('🔍 _refreshUserData: user = $user');
-
-      if (user != null) {
-        await getIt<LocalDataSource>().saveUserSession(user);
-
-        print('🔍 _refreshUserData: session saved');
-
-        // 🔄 به MainScreen اطلاع بده تا منو بر اساس page_type جدید بازسازی شود
-        context.read<ProfileBloc>().add(const ProfileRefreshed());
-
-        if (!mounted) return;
-        _loadUserData();
-
-        if (!mounted) return;
-        _showSuccessSnackbar('اطلاعات با موفقیت به‌روزرسانی شد');
-      }
-    } catch (e, stackTrace) {
-      print('❌ _refreshUserData ERROR: $e');
-      print('❌ STACK TRACE: $stackTrace');
-
-      if (!mounted) return;
-      _showErrorSnackbar('خطا در به‌روزرسانی: $e');
-    }
+    _bloc.add(const ProfileSectionRefreshRequested());
   }
 
   Future<void> _logout() async {
@@ -174,19 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (confirm != true) return;
 
-    setState(() => _isLoading = true);
-    await getIt<AuthRepository>().signOut();
-
-    if (!mounted) return;
-    setState(() {
-      _isLoggedIn = false;
-      _isLoading = false;
-    });
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const AuthScreen()),
-    );
+    _bloc.add(const ProfileSectionLogoutRequested());
   }
 
   void _showSuccessSnackbar(String message) {
@@ -225,14 +141,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         duration: const Duration(seconds: 3),
       ),
     );
-  }
-
-  void _showSnackbar(String title, String message, {bool isError = false}) {
-    if (isError) {
-      _showErrorSnackbar(message);
-    } else {
-      _showSuccessSnackbar(message);
-    }
   }
 
   void _showEditModal({
@@ -289,108 +197,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _updateSingleField(String fieldKey, dynamic newValue) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final Map<String, dynamic> updates = {
-        'documentId': _documentId,
-        'fullname': _userFullName,
-        'brandName': _userBrandName,
-        'phone': _userPhone,
-        'pathUrl': _userPathUrl,
-        'bio': _userBio,
-        'logoUrl': _userLogoUrl,
-        'domainUrl': _userDomainUrl,
-        'font': _userFont,
-        'pageType': _userPageType,
-        'changeLogoColor': _userChangeLogoColor,
-        'saveContact': _userSaveContact,
-        'viewPhoneNumber': _userViewPhoneNumber,
-        'expireDate': _userExpireDate,
-      };
-
-      switch (fieldKey) {
-        case _fieldFullname:
-          updates['fullname'] = newValue.toString();
-          break;
-        case _fieldBrandName:
-          updates['brandName'] = newValue.toString();
-          break;
-        case _fieldPhone:
-          updates['phone'] = newValue.toString();
-          break;
-        case _fieldBio:
-          updates['bio'] = newValue.toString();
-          break;
-        case _fieldDomainUrl:
-          updates['domainUrl'] = newValue.toString();
-          break;
-        case _fieldFont:
-          updates['font'] = newValue.toString();
-          break;
-        case _fieldChangeLogoColor:
-          updates['changeLogoColor'] = newValue == 'true';
-          break;
-        case _fieldSaveContact:
-          updates['saveContact'] = newValue == 'true';
-          break;
-        case _fieldViewPhoneNumber:
-          updates['viewPhoneNumber'] = newValue == 'true';
-          break;
-      }
-
-      final result = await getIt<UserRepository>().updateUser(
-        documentId: updates['documentId'] as String,
-        fullname: updates['fullname'] as String,
-        brandName: updates['brandName'] as String,
-        phone: updates['phone'] as String,
-        pathUrl: updates['pathUrl'] as String,
-        bio: updates['bio'] as String,
-        logoUrl: updates['logoUrl'] as String,
-        domainUrl: updates['domainUrl'] as String,
-        font: updates['font'] as String,
-        pageType: (updates['pageType'] as List).cast<String>(),
-        changeLogoColor: updates['changeLogoColor'] as bool,
-        saveContact: updates['saveContact'] as bool,
-        viewPhoneNumber: updates['viewPhoneNumber'] as bool,
-        expireDate: updates['expireDate'] as String,
-      );
-
-      final success = result.isRight();
-
-      if (success) {
-        final current = getIt<UserLocalStorage>();
-        await getIt<LocalDataSource>().saveUserSession(
-          UserModel(
-            id: current.documentId,
-            userId: current.userEmail,
-            fullname: updates['fullname'] as String,
-            brandName: updates['brandName'] as String,
-            phone: updates['phone'] as String,
-            pathUrl: updates['pathUrl'] as String,
-            logoUrl: updates['logoUrl'] as String,
-            bio: updates['bio'] as String,
-            domainUrl: updates['domainUrl'] as String,
-            fonts: updates['font'] as String,
-            pageType: (updates['pageType'] as List).cast<String>(),
-            visit: _userVisit,
-            changeLogoColor: updates['changeLogoColor'] as bool,
-            saveContact: updates['saveContact'] as bool,
-            viewPhoneNumber: updates['viewPhoneNumber'] as bool,
-            expireDate: updates['expireDate'] as String,
-            createdAt: _userCreatedAt,
-          ),
-        );
-        _loadUserData();
-        _showSuccessSnackbar('اطلاعات با موفقیت به‌روزرسانی شد');
-      } else {
-        _showErrorSnackbar('به‌روزرسانی ناموفق بود');
-      }
-    } catch (e) {
-      _showErrorSnackbar('خطا در به‌روزرسانی: $e');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    _bloc.add(
+      ProfileSectionFieldUpdated(fieldKey: fieldKey, newValue: newValue),
+    );
   }
 
   // ============================================================
@@ -441,10 +250,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // 🎨 لوگو + اطلاعات کاربر
   // ============================================================
   Widget _buildHeaderSection() {
-    final initials = _userFullName.isNotEmpty
-        ? _userFullName.trim().split(' ').take(2).map((e) => e[0]).join()
-        : '?';
-
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -492,38 +297,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ? _userLogoUrl
                         : null,
                     onImageUploaded: (url) async {
-                      setState(() => _isLoading = true);
-                      final success =
-                          (await getIt<UserRepository>().updateUserLogo(
-                            documentId: _documentId,
-                            logoUrl: url,
-                          )).isRight();
-                      if (success) {
-                        _userLogoUrl = url;
-                        _showSuccessSnackbar(
-                          'عکس پروفایل با موفقیت به‌روزرسانی شد',
-                        );
-                        await _refreshUserData();
-                      } else {
-                        _showErrorSnackbar('خطا در ذخیره عکس');
-                      }
-                      if (mounted) setState(() => _isLoading = false);
+                      _bloc.add(ProfileSectionLogoUpdated(url));
                     },
                     onImageDeleted: () async {
-                      setState(() => _isLoading = true);
-                      final success =
-                          (await getIt<UserRepository>().updateUserLogo(
-                            documentId: _documentId,
-                            logoUrl: '',
-                          )).isRight();
-                      if (success) {
-                        _userLogoUrl = '';
-                        _showSuccessSnackbar('عکس پروفایل حذف شد');
-                        await _refreshUserData();
-                      } else {
-                        _showErrorSnackbar('خطا در حذف عکس');
-                      }
-                      if (mounted) setState(() => _isLoading = false);
+                      _bloc.add(const ProfileSectionLogoUpdated(''));
                     },
                     width: 110,
                     height: 110,
@@ -627,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // 🎨 Page Type Badge
   // ============================================================
   Widget _buildPageTypeInfo() {
-    final types = getIt<UserLocalStorage>().userPageType;
+    final types = _bloc.state.userPageType;
 
     // 🛡 لیست کامل دسترسی‌های ممکن بر اساس page_type
     const allAccess = <Map<String, dynamic>>[
@@ -1027,12 +804,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ============================================================
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: _buildAppBar(),
-      body: _isLoggedIn
-          ? _buildProfileContent()
-          : const Center(child: CircularProgressIndicator()),
+    return BlocConsumer<ProfileSectionBloc, ProfileSectionState>(
+      listener: (context, state) {
+        if (state.message != null) {
+          if (state.status == ProfileSectionStatus.failure) {
+            _showErrorSnackbar(state.message!);
+          } else {
+            _showSuccessSnackbar(state.message!);
+          }
+        }
+
+        // خروج از حساب: پس از signOut موفق، به صفحه ورود می‌رویم
+        if (!state.isLoggedIn && state.status == ProfileSectionStatus.success) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const AuthScreen()),
+          );
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          appBar: _buildAppBar(),
+          body: state.isLoggedIn
+              ? _buildProfileContent()
+              : const Center(child: CircularProgressIndicator()),
+        );
+      },
     );
   }
 
@@ -1148,6 +946,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildLogoutButton() {
+    final isLoading = _bloc.state.status == ProfileSectionStatus.loading;
     return Container(
       height: 56,
       decoration: BoxDecoration(
@@ -1166,10 +965,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _isLoading ? null : _logout,
+          onTap: isLoading ? null : _logout,
           borderRadius: BorderRadius.circular(16),
           child: Center(
-            child: _isLoading
+            child: isLoading
                 ? const SizedBox(
                     height: 22,
                     width: 22,
