@@ -8,6 +8,7 @@ import 'package:adminlinks/pages/cards/card_bank.dart';
 import 'package:adminlinks/pages/dashboard/dashboard.dart';
 import 'package:adminlinks/pages/links/links_screen.dart';
 import 'package:adminlinks/pages/portfolio/Portfolio.dart';
+import 'package:adminlinks/pages/portfolio/bloc/portfolio_bloc.dart';
 import 'package:adminlinks/pages/menu/menu.dart';
 import 'package:adminlinks/pages/menu/bloc/menu_bloc.dart';
 import 'package:adminlinks/pages/profile/profile.dart';
@@ -193,7 +194,10 @@ class _MainScreenState extends State<MainScreen> {
           child: MenuScreen(onMenuPressed: openDrawer),
         );
       case 'portfolio':
-        return PortfolioScreen(onMenuPressed: openDrawer);
+        return BlocProvider<PortfolioBloc>(
+          create: (_) => PortfolioBloc(),
+          child: PortfolioScreen(onMenuPressed: openDrawer),
+        );
       case 'working_hours':
         return WorkingHoursScreen(onMenuPressed: openDrawer);
       case 'appointments':

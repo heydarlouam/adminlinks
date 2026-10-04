@@ -1,18 +1,9 @@
-import 'dart:async';
-
 import 'package:adminlinks/pages/menu/category.dart';
 import 'package:adminlinks/pages/menu/category_items.dart';
 import 'package:adminlinks/pages/menu/bloc/category_item_bloc.dart';
-
+import 'package:adminlinks/pages/portfolio/bloc/portfolio_bloc.dart';
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/core/models/category_item_model.dart';
-import 'package:adminlinks/core/models/category_model.dart';
-import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-import 'package:adminlinks/data/repositories/category_item_repository.dart';
-import 'package:adminlinks/data/repositories/category_repository.dart';
-import 'package:adminlinks/injection.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,11 +22,7 @@ class PortfolioScreen extends StatefulWidget {
 }
 
 class _PortfolioScreenState extends State<PortfolioScreen> {
-  bool _isLoading = false;
-  List<Map<String, dynamic>> _categories = [];
-
-  // 📊 تعداد آیتم‌ها در هر دسته
-  Map<String, int> _itemCounts = {};
+  late final PortfolioBloc _bloc;
 
   static const Color _primaryPurple = Color(0xFF7B1FA2);
   static const Color _darkPurple = Color(0xFF4A148C);
@@ -43,44 +30,14 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _bloc = context.read<PortfolioBloc>();
+    _bloc.add(const PortfolioLoadRequested());
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final categories = await getIt<CategoryRepository>()
-          .getProfileCategories(
-            profileId: getIt<UserLocalStorage>().userId,
-            type: 'portfolio',
-          )
-          .then((r) => r.fold((_) => <CategoryModel>[], (c) => c));
-
-      // 📊 بارگذاری تعداد آیتم‌های هر دسته
-      final Map<String, int> counts = {};
-      for (final cat in categories) {
-        try {
-          final items = await getIt<CategoryItemRepository>()
-              .getCategoryItems(cat.id)
-              .then((r) => r.fold((_) => <CategoryItemModel>[], (i) => i));
-          counts[cat.id] = items.length;
-        } catch (_) {
-          counts[cat.id] = 0;
-        }
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _categories = categories.map((c) => c.toMap()).toList();
-        _itemCounts = counts;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   void _showSuccessSnackbar(String message) {
@@ -185,7 +142,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                       hintText: 'مثال: پروژه‌های موبایل',
                       primaryColor: _primaryPurple,
                       onSave: (name) async {
-                        await _createCategory(name);
+                        _bloc.add(PortfolioCategoryCreated(name));
                       },
                     ),
                   ),
@@ -196,41 +153,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         ];
       },
     );
-  }
-
-  Future<void> _createCategory(String name) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final newCategory = await getIt<CategoryRepository>()
-          .createProfileCategory(
-            profileId: getIt<UserLocalStorage>().userId,
-            nameFa: name,
-            type: 'portfolio',
-            isActive: true,
-          );
-
-      if (!mounted) return;
-
-      newCategory.fold(
-        (_) {
-          setState(() => _isLoading = false);
-          _showErrorSnackbar('خطا در افزودن دسته‌بندی');
-        },
-        (cat) {
-          setState(() {
-            _categories.add(cat.toMap());
-            _itemCounts[cat.id] = 0;
-            _isLoading = false;
-          });
-          _showSuccessSnackbar('دسته‌بندی با موفقیت اضافه شد');
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
   }
 
   // ============================================================
@@ -297,10 +219,16 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                       category: category,
                       primaryColor: _primaryPurple,
                       onSave: (name, isActive) async {
-                        await _updateCategory(category['id'], name, isActive);
+                        _bloc.add(
+                          PortfolioCategoryUpdated(
+                            documentId: category['id'],
+                            name: name,
+                            isActive: isActive,
+                          ),
+                        );
                       },
                       onDelete: () async {
-                        await _deleteCategory(category['id']);
+                        _bloc.add(PortfolioCategoryDeleted(category['id']));
                       },
                     ),
                   ),
@@ -311,71 +239,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         ];
       },
     );
-  }
-
-  Future<void> _updateCategory(
-    String documentId,
-    String name,
-    bool isActive,
-  ) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<CategoryRepository>().updateProfileCategory(
-        documentId: documentId,
-        nameFa: name,
-        isActive: isActive,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          final index = _categories.indexWhere((c) => c['id'] == documentId);
-          if (index != -1) {
-            _categories[index]['name_fa'] = name;
-            _categories[index]['is_active'] = isActive;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('دسته‌بندی با موفقیت ویرایش شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش دسته‌بندی');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _deleteCategory(String documentId) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<CategoryRepository>().deleteProfileCategory(
-        documentId,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          _categories.removeWhere((c) => c['id'] == documentId);
-          _itemCounts.remove(documentId);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('دسته‌بندی با موفقیت حذف شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف دسته‌بندی');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
   }
 
   void _goToItems(Map<String, dynamic> category) async {
@@ -393,7 +256,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       ),
     );
     // 🔄 بعد از برگشت، تعداد آیتم‌ها رو دوباره بگیر
-    _loadData();
+    _bloc.add(const PortfolioLoadRequested());
   }
 
   // ============================================================
@@ -431,7 +294,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           ),
           child: IconButton(
             icon: const Icon(Typicons.arrows_cw, size: 20),
-            onPressed: _loadData,
+            onPressed: () => _bloc.add(const PortfolioLoadRequested()),
             tooltip: 'به‌روزرسانی',
           ),
         ),
@@ -448,11 +311,26 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _categories.isEmpty
-          ? _buildEmptyState()
-          : _buildCategoriesList(),
+      body: BlocConsumer<PortfolioBloc, PortfolioState>(
+        listener: (context, state) {
+          final message = state.message;
+          if (message == null) return;
+          if (state.status == PortfolioStatus.failure) {
+            _showErrorSnackbar(message);
+          } else {
+            _showSuccessSnackbar(message);
+          }
+        },
+        builder: (context, state) {
+          if (state.status == PortfolioStatus.loading &&
+              state.categories.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return state.categories.isEmpty
+              ? _buildEmptyState()
+              : _buildCategoriesList();
+        },
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddCategoryBottomSheet,
         backgroundColor: Colors.transparent,
@@ -498,7 +376,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   // ============================================================
   Widget _buildEmptyState() {
     return RefreshIndicator(
-      onRefresh: _loadData,
+      onRefresh: () async {
+        _bloc.add(const PortfolioLoadRequested());
+      },
       color: _primaryPurple,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -547,14 +427,17 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   // 📋 لیست دسته‌بندی‌ها
   // ============================================================
   Widget _buildCategoriesList() {
-    final activeCount = _categories.where((c) => c['is_active'] == true).length;
-    final totalItems = _itemCounts.values.fold<int>(
+    final categories = _bloc.state.categories;
+    final activeCount = categories.where((c) => c['is_active'] == true).length;
+    final totalItems = _bloc.state.itemCounts.values.fold<int>(
       0,
       (sum, count) => sum + count,
     );
 
     return RefreshIndicator(
-      onRefresh: _loadData,
+      onRefresh: () async {
+        _bloc.add(const PortfolioLoadRequested());
+      },
       color: _primaryPurple,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -567,7 +450,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                 child: _buildStatCard(
                   icon: Typicons.th_list,
                   label: 'دسته‌بندی‌ها',
-                  value: '${_categories.length}',
+                  value: '${categories.length}',
                   color: _primaryPurple,
                 ),
               ),
@@ -600,7 +483,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
           const SizedBox(height: 16),
 
           // 📋 لیست
-          ..._categories.map((c) => _buildCategoryCard(c)),
+          ...categories.map((c) => _buildCategoryCard(c)),
         ],
       ),
     );
@@ -668,7 +551,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   Widget _buildCategoryCard(Map<String, dynamic> category) {
     final isActive = category['is_active'] == true;
     final categoryId = category['id']?.toString() ?? '';
-    final itemCount = _itemCounts[categoryId] ?? 0;
+    final itemCount = _bloc.state.itemCounts[categoryId] ?? 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
