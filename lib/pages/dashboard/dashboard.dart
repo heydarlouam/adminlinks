@@ -44,6 +44,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+
+    _bloc = context.read<DashboardBloc>();
+
     _checkDecoder();
     // 🔒 همگام‌سازی اولیه با قفل منو + شیمر
     // ⚠️ حتماً پس از اتمام build اولیه اجرا شود؛ در غیر این صورت
