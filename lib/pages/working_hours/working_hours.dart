@@ -1,15 +1,13 @@
-import 'dart:async';
-
-import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-
 import 'package:adminlinks/core/models/working_hour_model.dart';
 import 'package:adminlinks/data/repositories/working_hours_repository.dart';
+import 'package:adminlinks/pages/working_hours/bloc/working_hours_bloc.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
+import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -25,11 +23,10 @@ class WorkingHoursScreen extends StatefulWidget {
 }
 
 class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
-  bool _isLoading = false;
-  bool _isInitializing = false;
+  late final WorkingHoursBloc _bloc;
   bool _hasShownDeleteDialog = false;
 
-  List<Map<String, dynamic>> _workingHours = [];
+  List<Map<String, dynamic>> get _workingHours => _bloc.state.workingHours;
 
   static const Color _primaryBlue = Color(0xFF0288D1);
   static const Color _darkBlue = Color(0xFF01579B);
@@ -104,7 +101,14 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
   @override
   void initState() {
     super.initState();
-    _checkAndLoadData();
+    _bloc = context.read<WorkingHoursBloc>();
+    _bloc.add(const WorkingHoursLoadRequested());
+  }
+
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   bool _hasDuplicateDays() {
@@ -117,39 +121,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
       }
     }
     return false;
-  }
-
-  Future<void> _checkAndLoadData() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final hours = await getIt<WorkingHourRepository>()
-          .getWorkingHours(getIt<UserLocalStorage>().userId)
-          .then((r) => r.fold((_) => <WorkingHourModel>[], (h) => h));
-
-      if (!mounted) return;
-
-      if (hours.isEmpty) {
-        setState(() {
-          _workingHours = [];
-          _isLoading = false;
-          _isInitializing = false;
-          _hasShownDeleteDialog = false;
-        });
-      } else {
-        await _loadData();
-        if (_hasDuplicateDays() && !_hasShownDeleteDialog) {
-          _showDeleteDuplicateDaysDialog();
-        }
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _isInitializing = false;
-      });
-      _showErrorSnackbar('خطا در بررسی داده‌ها: $e');
-    }
   }
 
   void _showSuccessSnackbar(String message) {
@@ -417,62 +388,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
 
     if (confirm != true) return;
 
-    setState(() => _isLoading = true);
-
-    try {
-      int deletedCount = 0;
-      final Set<String> keptDays = {};
-      final List<String> idsToDelete = [];
-
-      final sortedHours = List<Map<String, dynamic>>.from(_workingHours)
-        ..sort(
-          (a, b) =>
-              (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
-        );
-
-      for (final hour in sortedHours) {
-        final dayKey = hour['day_of_week']?.toString() ?? '';
-        if (keptDays.contains(dayKey)) {
-          idsToDelete.add(hour['id']);
-        } else {
-          keptDays.add(dayKey);
-        }
-      }
-
-      for (final id in idsToDelete) {
-        final success = (await getIt<WorkingHourRepository>().deleteWorkingHour(
-          id,
-        )).isRight();
-        if (success) deletedCount++;
-      }
-
-      final Set<String> keptDaySet = {};
-      final List<Map<String, dynamic>> newWorkingHours = [];
-
-      for (final hour in _workingHours) {
-        final dayKey = hour['day_of_week']?.toString() ?? '';
-        if (!keptDaySet.contains(dayKey)) {
-          keptDaySet.add(dayKey);
-          newWorkingHours.add(hour);
-        }
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _workingHours = newWorkingHours;
-        _hasShownDeleteDialog = true;
-        _isLoading = false;
-      });
-
-      _showSuccessSnackbar('$deletedCount روز تکراری حذف شد');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _hasShownDeleteDialog = false;
-      });
-      _showErrorSnackbar('خطا در حذف: $e');
-    }
+    _bloc.add(const DuplicateDaysDeleted());
   }
 
   // ============================================================
@@ -652,46 +568,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
 
     if (confirm != true) return;
 
-    setState(() {
-      _isInitializing = true;
-      _isLoading = true;
-    });
-
-    try {
-      for (int i = 1; i <= 7; i++) {
-        await getIt<WorkingHourRepository>().createWorkingHour(
-          profileId: getIt<UserLocalStorage>().userId,
-          dayOfWeek: i,
-          startTime: '09:00',
-          endTime: '17:00',
-          isActive: 1,
-          lunchBreak: '13:00-14:00',
-          breakDuration: 30,
-          slotDuration: 30,
-          slotGap: 10,
-          breakAfterSlots: 4,
-        );
-      }
-
-      await _loadData();
-      _hasShownDeleteDialog = true;
-
-      if (mounted) {
-        setState(() {
-          _isInitializing = false;
-          _isLoading = false;
-        });
-      }
-
-      _showSuccessSnackbar('ساعات کاری با موفقیت فعال شد');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isInitializing = false;
-        _isLoading = false;
-      });
-      _showErrorSnackbar('خطا در فعال‌سازی: $e');
-    }
+    _bloc.add(const WorkingHoursInitialized());
   }
 
   Widget _buildDefaultRow(String label, String value) {
@@ -728,48 +605,6 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
   }
 
   // ============================================================
-  // 📥 بارگذاری
-  // ============================================================
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-
-    try {
-      await _loadWorkingHours();
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _isInitializing = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _isInitializing = false;
-      });
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
-  }
-
-  Future<void> _loadWorkingHours() async {
-    final hours = await getIt<WorkingHourRepository>()
-        .getWorkingHours(getIt<UserLocalStorage>().userId)
-        .then((r) => r.fold((_) => <WorkingHourModel>[], (h) => h));
-
-    if (hours.isEmpty) {
-      if (!mounted) return;
-      setState(() => _workingHours = []);
-      return;
-    }
-
-    final mapped = hours.map((h) => h.toMap()).toList();
-    mapped.sort(
-      (a, b) => (a['day_of_week'] ?? '0').compareTo(b['day_of_week'] ?? '0'),
-    );
-    if (!mounted) return;
-    setState(() => _workingHours = mapped);
-  }
-
-  // ============================================================
   // ✏️ ویرایش
   // ============================================================
   void _showEditBottomSheet(Map<String, dynamic> hour) {
@@ -792,77 +627,24 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
           slotGapOptions: _slotGapOptions,
           breakAfterSlotsOptions: _breakAfterSlotsOptions,
           onSave: (result) async {
-            await _updateWorkingHour(
-              documentId: hour['id'],
-              startTime: result.startTime,
-              endTime: result.endTime,
-              isActive: result.isActive,
-              lunchBreak: result.lunchBreak,
-              breakDuration: result.breakDuration,
-              slotDuration: result.slotDuration,
-              slotGap: result.slotGap,
-              breakAfterSlots: result.breakAfterSlots,
+            _bloc.add(
+              WorkingHourUpdated(
+                documentId: hour['id'],
+                startTime: result.startTime,
+                endTime: result.endTime,
+                isActive: result.isActive,
+                lunchBreak: result.lunchBreak,
+                breakDuration: result.breakDuration,
+                slotDuration: result.slotDuration,
+                slotGap: result.slotGap,
+                breakAfterSlots: result.breakAfterSlots,
+              ),
             );
           },
           onValidationError: (msg) => _showErrorSnackbar(msg),
         );
       },
     );
-  }
-
-  Future<void> _updateWorkingHour({
-    required String documentId,
-    required String startTime,
-    required String endTime,
-    required bool isActive,
-    required String lunchBreak,
-    required int breakDuration,
-    required int slotDuration,
-    required int slotGap,
-    required int breakAfterSlots,
-  }) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<WorkingHourRepository>().updateWorkingHour(
-        documentId: documentId,
-        startTime: startTime,
-        endTime: endTime,
-        isActive: isActive ? 1 : 0,
-        lunchBreak: lunchBreak,
-        breakDuration: breakDuration,
-        slotDuration: slotDuration,
-        slotGap: slotGap,
-        breakAfterSlots: breakAfterSlots,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          final index = _workingHours.indexWhere((h) => h['id'] == documentId);
-          if (index != -1) {
-            _workingHours[index]['start_time'] = startTime;
-            _workingHours[index]['end_time'] = endTime;
-            _workingHours[index]['is_active'] = isActive ? 1 : 0;
-            _workingHours[index]['lunch_break'] = lunchBreak;
-            _workingHours[index]['break_duration'] = breakDuration;
-            _workingHours[index]['slot_duration'] = slotDuration;
-            _workingHours[index]['slot_gap'] = slotGap;
-            _workingHours[index]['break_after_slots'] = breakAfterSlots;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('ساعات کاری با موفقیت به‌روزرسانی شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در به‌روزرسانی');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
   }
 
   // ============================================================
@@ -902,7 +684,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
             icon: const Icon(Typicons.arrows_cw, size: 20),
             onPressed: () async {
               _hasShownDeleteDialog = false;
-              await _loadData();
+              _bloc.add(const WorkingHoursLoadRequested());
               if (_hasDuplicateDays()) {
                 _showDeleteDuplicateDaysDialog();
               } else {
@@ -925,16 +707,31 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _workingHours.isEmpty
-          ? _buildEmptyState()
-          : _buildWorkingHoursList(),
+      body: BlocConsumer<WorkingHoursBloc, WorkingHoursState>(
+        listener: (context, state) {
+          final message = state.message;
+          if (message == null) return;
+          if (state.status == WorkingHoursStatus.failure) {
+            _showErrorSnackbar(message);
+          } else {
+            _showSuccessSnackbar(message);
+          }
+        },
+        builder: (context, state) {
+          if (state.status == WorkingHoursStatus.loading &&
+              state.workingHours.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return state.workingHours.isEmpty
+              ? _buildEmptyState()
+              : _buildWorkingHoursList();
+        },
+      ),
       floatingActionButton: _workingHours.isNotEmpty
           ? FloatingActionButton.extended(
               onPressed: () async {
                 _hasShownDeleteDialog = false;
-                await _loadData();
+                _bloc.add(const WorkingHoursLoadRequested());
                 if (_hasDuplicateDays()) {
                   _showDeleteDuplicateDaysDialog();
                 } else {
@@ -1064,7 +861,9 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
               width: 220,
               height: 56,
               child: ElevatedButton(
-                onPressed: _isInitializing ? null : _initializeWorkingHours,
+                onPressed: _bloc.state.status == WorkingHoursStatus.loading
+                    ? null
+                    : _initializeWorkingHours,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryBlue,
                   foregroundColor: Colors.white,
@@ -1073,7 +872,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
                   ),
                   elevation: 4,
                 ),
-                child: _isInitializing
+                child: _bloc.state.status == WorkingHoursStatus.loading
                     ? const SizedBox(
                         height: 22,
                         width: 22,
@@ -1116,7 +915,7 @@ class _WorkingHoursScreenState extends State<WorkingHoursScreen> {
     return RefreshIndicator(
       onRefresh: () async {
         _hasShownDeleteDialog = false;
-        await _loadData();
+        _bloc.add(const WorkingHoursLoadRequested());
       },
       color: _primaryBlue,
       child: ListView(

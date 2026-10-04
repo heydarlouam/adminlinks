@@ -21,6 +21,7 @@ import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/pages/appointments/appointments.dart';
+import 'package:adminlinks/pages/working_hours/bloc/working_hours_bloc.dart';
 import 'package:adminlinks/pages/working_hours/working_hours.dart';
 
 import 'package:flutter/material.dart';
@@ -204,7 +205,10 @@ class _MainScreenState extends State<MainScreen> {
           child: PortfolioScreen(onMenuPressed: openDrawer),
         );
       case 'working_hours':
-        return WorkingHoursScreen(onMenuPressed: openDrawer);
+        return BlocProvider<WorkingHoursBloc>(
+          create: (_) => WorkingHoursBloc(),
+          child: WorkingHoursScreen(onMenuPressed: openDrawer),
+        );
       case 'appointments':
         return AppointmentsScreen(onMenuPressed: openDrawer);
       case 'banners':
