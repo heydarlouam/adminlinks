@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:adminlinks/pages/menu/bloc/menu_bloc.dart';
 import 'package:adminlinks/pages/menu/bloc/menu_event.dart';
 import 'package:adminlinks/pages/menu/bloc/menu_state.dart';
 import 'package:adminlinks/pages/menu/category.dart';
 import 'package:adminlinks/pages/menu/category_items.dart';
+import 'package:adminlinks/pages/menu/bloc/category_item_bloc.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
 
@@ -251,10 +250,13 @@ class _MenuScreenState extends State<MenuScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => CategoryItemsScreen(
-          categoryId: category['id'],
-          categoryName: category['name_fa'] ?? '',
-          type: 'menu',
+        builder: (context) => BlocProvider<CategoryItemBloc>(
+          create: (context) => CategoryItemBloc(categoryId: category['id']),
+          child: CategoryItemsScreen(
+            categoryId: category['id'],
+            categoryName: category['name_fa'] ?? '',
+            type: 'menu',
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:adminlinks/pages/menu/category.dart';
 import 'package:adminlinks/pages/menu/category_items.dart';
+import 'package:adminlinks/pages/menu/bloc/category_item_bloc.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/core/models/category_item_model.dart';
@@ -14,6 +15,7 @@ import 'package:adminlinks/injection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -380,10 +382,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => CategoryItemsScreen(
-          categoryId: category['id'],
-          categoryName: category['name_fa'] ?? '',
-          type: 'portfolio',
+        builder: (context) => BlocProvider<CategoryItemBloc>(
+          create: (context) => CategoryItemBloc(categoryId: category['id']),
+          child: CategoryItemsScreen(
+            categoryId: category['id'],
+            categoryName: category['name_fa'] ?? '',
+            type: 'portfolio',
+          ),
         ),
       ),
     );
