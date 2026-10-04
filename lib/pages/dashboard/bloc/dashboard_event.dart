@@ -42,3 +42,48 @@ final class DashboardQrScanFailed extends DashboardEvent {
 final class DashboardQrCleared extends DashboardEvent {
   const DashboardQrCleared();
 }
+
+// ============================================================
+// 🗜️ رویدادهای Image Compressor
+// ============================================================
+
+/// شروع کم‌کردن حجم عکس.
+final class DashboardCompressStarted extends DashboardEvent {
+  const DashboardCompressStarted();
+}
+
+/// پیشرفت کم‌کردن حجم عکس (0..100).
+final class DashboardCompressProgressed extends DashboardEvent {
+  const DashboardCompressProgressed(this.percent, this.stage);
+
+  final int percent;
+  final String stage;
+
+  @override
+  List<Object?> get props => [percent, stage];
+}
+
+/// پایان موفق کم‌کردن حجم عکس.
+final class DashboardCompressCompleted extends DashboardEvent {
+  const DashboardCompressCompleted(this.result);
+
+  final CompressedImageResult result;
+
+  @override
+  List<Object?> get props => [result];
+}
+
+/// شکست در کم‌کردن حجم عکس.
+final class DashboardCompressFailed extends DashboardEvent {
+  const DashboardCompressFailed(this.errorMessage);
+
+  final String errorMessage;
+
+  @override
+  List<Object?> get props => [errorMessage];
+}
+
+/// پاک کردن نتیجهٔ Image Compressor.
+final class DashboardCompressCleared extends DashboardEvent {
+  const DashboardCompressCleared();
+}

@@ -1,5 +1,6 @@
 import 'package:adminlinks/data/repositories/user_repository.dart';
 import 'package:adminlinks/injection.dart';
+import 'package:adminlinks/utils/image_compressor_bridge.dart';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 
@@ -16,6 +17,11 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<DashboardQrScanCompleted>(_onQrScanCompleted);
     on<DashboardQrScanFailed>(_onQrScanFailed);
     on<DashboardQrCleared>(_onQrCleared);
+    on<DashboardCompressStarted>(_onCompressStarted);
+    on<DashboardCompressProgressed>(_onCompressProgressed);
+    on<DashboardCompressCompleted>(_onCompressCompleted);
+    on<DashboardCompressFailed>(_onCompressFailed);
+    on<DashboardCompressCleared>(_onCompressCleared);
   }
 
   final _userRepository = getIt<UserRepository>();
@@ -30,9 +36,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     emit(state.copyWith(isSyncing: true));
     final result = await _userRepository.refreshProfileFromPanel();
     result.fold(
-      (failure) => emit(
-        state.copyWith(isSyncing: false, message: failure.message),
-      ),
+      (failure) =>
+          emit(state.copyWith(isSyncing: false, message: failure.message)),
       (_) => emit(state.copyWith(isSyncing: false, message: null)),
     );
   }
@@ -79,15 +84,87 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     );
   }
 
-  void _onQrCleared(
-    DashboardQrCleared event,
-    Emitter<DashboardState> emit,
-  ) {
+  void _onQrCleared(DashboardQrCleared event, Emitter<DashboardState> emit) {
     emit(
       state.copyWith(
         qrStatus: QrScanStatus.initial,
         qrData: '',
         qrErrorMessage: null,
+        message: null,
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🗜️ Image Compressor
+  // ============================================================
+
+  void _onCompressStarted(
+    DashboardCompressStarted event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        compressStatus: CompressStatus.processing,
+        compressPercent: 0,
+        compressStage: 'در حال آماده‌سازی...',
+        compressErrorMessage: null,
+        message: null,
+      ),
+    );
+  }
+
+  void _onCompressProgressed(
+    DashboardCompressProgressed event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        compressPercent: event.percent,
+        compressStage: event.stage,
+      ),
+    );
+  }
+
+  void _onCompressCompleted(
+    DashboardCompressCompleted event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        compressStatus: CompressStatus.success,
+        compressPercent: 100,
+        compressStage: 'تکمیل شد',
+        compressErrorMessage: null,
+        message: null,
+      ),
+    );
+  }
+
+  void _onCompressFailed(
+    DashboardCompressFailed event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        compressStatus: CompressStatus.failure,
+        compressStage: '',
+        compressErrorMessage: event.errorMessage,
+        message: event.errorMessage,
+      ),
+    );
+  }
+
+  void _onCompressCleared(
+    DashboardCompressCleared event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        compressStatus: CompressStatus.initial,
+        compressPercent: 0,
+        compressStage: '',
+        compressErrorMessage: null,
         message: null,
       ),
     );

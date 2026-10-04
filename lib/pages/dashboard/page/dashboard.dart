@@ -12,6 +12,7 @@ import 'package:adminlinks/injection.dart';
 
 import 'package:adminlinks/pages/users/bloc/user_management_bloc.dart';
 import 'package:adminlinks/pages/users/page/user_management.dart';
+import 'package:adminlinks/utils/image_compressor_bridge.dart';
 import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +40,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _qrImageUrl = '';
   bool _decoderReady = false;
 
+  // ============================================================
+  // 🗜️ متغیرهای Image Compressor
+  // ============================================================
+  String _originalImageUrl = '';
+  html.File? _pickedImageFile;
+  bool _compressorReady = false;
+
+  // تنظیمات فشرده‌سازی
+  int _compressMaxWidth = 1280;
+  int _compressMaxHeight = 1280;
+  double _compressQuality = 0.8;
+  String _compressFormat = 'image/jpeg';
+
+  CompressedImageResult? _compressResult;
+
   late final DashboardBloc _bloc;
 
   @override
@@ -48,6 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _bloc = context.read<DashboardBloc>();
 
     _checkDecoder();
+    _checkCompressor();
     // 🔒 همگام‌سازی اولیه با قفل منو + شیمر
     // ⚠️ حتماً پس از اتمام build اولیه اجرا شود؛ در غیر این صورت
     // تغییر profileSyncingNotifier باعث می‌شود MainScreen (که در حال
@@ -134,6 +151,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _pickQRImage() async {
+    if (!_decoderReady) {
+      _showInfoSnackbar(
+        '⏳ لطفاً صبر کنید... بارگذاری ابزار اسکن هنوز کامل نشده است',
+        Colors.orange,
+      );
+      return;
+    }
     try {
       print('📁 شروع انتخاب عکس...');
       final input = html.FileUploadInputElement()..accept = 'image/*';
@@ -228,6 +252,102 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _clearQRData() {
     setState(() => _qrImageUrl = '');
     _bloc.add(const DashboardQrCleared());
+  }
+
+  // ============================================================
+  // 🗜️ Image Compressor
+  // ============================================================
+
+  /// بررسی بارگذاری ماژول جاوااسکریپتی کم‌کردن حجم
+  void _checkCompressor() {
+    try {
+      final test = js.context.callMethod('testImageCompressor');
+      print('🧪 تست Compressor: $test');
+      if (test != null && test.toString().contains('ready')) {
+        setState(() => _compressorReady = true);
+        return;
+      }
+    } catch (e) {
+      print('❌ Compressor در دسترس نیست: $e');
+    }
+    // ماژول هنوز بارگذاری نشده — دوباره تلاش کن
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) _checkCompressor();
+    });
+  }
+
+  /// انتخاب عکس برای فشرده‌سازی
+  Future<void> _pickImageForCompress() async {
+    if (!_compressorReady) {
+      _showInfoSnackbar(
+        '⏳ لطفاً صبر کنید... بارگذاری ابزار کم‌کردن حجم هنوز کامل نشده است',
+        Colors.orange,
+      );
+      return;
+    }
+
+    try {
+      final input = html.FileUploadInputElement()..accept = 'image/*';
+      input.click();
+      await input.onChange.first;
+
+      final files = input.files;
+      if (files == null || files.isEmpty) return;
+
+      final file = files.first;
+      _pickedImageFile = file;
+
+      final urlReader = html.FileReader();
+      urlReader.readAsDataUrl(file);
+      await urlReader.onLoad.first;
+
+      if (!mounted) return;
+      setState(() {
+        _originalImageUrl = urlReader.result as String;
+        _compressResult = null;
+      });
+      _bloc.add(const DashboardCompressCleared());
+    } catch (e) {
+      _showInfoSnackbar('❌ خطا در انتخاب عکس: $e', Colors.red);
+    }
+  }
+
+  /// اجرای فشرده‌سازی
+  Future<void> _runCompress() async {
+    final file = _pickedImageFile;
+    if (file == null) return;
+
+    _bloc.add(const DashboardCompressStarted());
+
+    try {
+      final result = await ImageCompressorBridge.compress(
+        file: file,
+        maxWidth: _compressMaxWidth,
+        maxHeight: _compressMaxHeight,
+        quality: _compressQuality,
+        format: _compressFormat,
+        onProgress: (percent, stage) {
+          _bloc.add(DashboardCompressProgressed(percent, stage));
+        },
+      );
+
+      if (!mounted) return;
+      setState(() => _compressResult = result);
+      _bloc.add(DashboardCompressCompleted(result));
+      _showInfoSnackbar('✅ حجم عکس کم شد', Colors.green);
+    } catch (e) {
+      _bloc.add(DashboardCompressFailed('خطا: $e'));
+      _showInfoSnackbar('❌ خطا در کم‌کردن حجم: $e', Colors.red);
+    }
+  }
+
+  void _clearCompress() {
+    setState(() {
+      _pickedImageFile = null;
+      _originalImageUrl = '';
+      _compressResult = null;
+    });
+    _bloc.add(const DashboardCompressCleared());
   }
 
   // ============================================================
@@ -622,7 +742,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // ============================================================
   // 🎨 کارت QR Code
   // ============================================================
-  Widget _buildQRCodeSection() {
+  Widget _buildQRCodeSection(DashboardState state) {
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(20),
@@ -705,7 +825,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              if (_qrImageUrl.isNotEmpty || _bloc.state.qrData.isNotEmpty)
+              if (_qrImageUrl.isNotEmpty || state.qrData.isNotEmpty)
                 IconButton(
                   icon: const Icon(
                     Typicons.cancel_circled,
@@ -795,7 +915,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
 
-          if (_bloc.state.qrStatus == QrScanStatus.scanning)
+          if (state.qrStatus == QrScanStatus.scanning)
             const Padding(
               padding: EdgeInsets.only(top: 12),
               child: Row(
@@ -815,7 +935,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
 
-          if (_bloc.state.qrErrorMessage != null)
+          if (state.qrErrorMessage != null)
             Container(
               margin: const EdgeInsets.only(top: 12),
               padding: const EdgeInsets.all(12),
@@ -830,7 +950,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _bloc.state.qrErrorMessage!,
+                      state.qrErrorMessage!,
                       style: TextStyle(
                         color: Colors.red.shade700,
                         fontSize: 12,
@@ -841,7 +961,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
 
-          if (_bloc.state.qrData.isNotEmpty) ...[
+          if (state.qrData.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -901,7 +1021,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       border: Border.all(color: Colors.grey.shade200),
                     ),
                     child: SelectableText(
-                      _bloc.state.qrData,
+                      state.qrData,
                       style: const TextStyle(
                         fontSize: 12,
                         height: 1.6,
@@ -943,6 +1063,504 @@ class _DashboardScreenState extends State<DashboardScreen> {
               fontSize: 12,
               color: Color(0xFF7B1FA2),
               fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🗜️ کارت کم‌کردن حجم عکس
+  // ============================================================
+  Widget _buildCompressorSection(DashboardState state) {
+    final isProcessing = state.compressStatus == CompressStatus.processing;
+    final hasImage = _originalImageUrl.isNotEmpty;
+    final result = _compressResult;
+    final hasError =
+        state.compressStatus == CompressStatus.failure &&
+        state.compressErrorMessage != null;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.08),
+            blurRadius: 15,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // --- هدر ---
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF00897B), Color(0xFF26A69A)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Typicons.picture,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'کم‌کردن حجم عکس',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A237E),
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'فشرده‌سازی بدون افت کیفیت ظاهری',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _compressorReady
+                      ? Colors.green.shade50
+                      : Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _compressorReady ? Icons.check_circle : Icons.access_time,
+                      size: 12,
+                      color: _compressorReady
+                          ? Colors.green.shade700
+                          : Colors.orange.shade700,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _compressorReady ? 'آماده' : 'در حال بارگذاری',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: _compressorReady
+                            ? Colors.green.shade700
+                            : Colors.orange.shade700,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasImage)
+                IconButton(
+                  icon: const Icon(
+                    Typicons.cancel_circled,
+                    color: Colors.red,
+                    size: 22,
+                  ),
+                  onPressed: isProcessing ? null : _clearCompress,
+                  tooltip: 'حذف عکس',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // --- انتخاب عکس ---
+          GestureDetector(
+            onTap: isProcessing ? null : _pickImageForCompress,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              width: double.infinity,
+              height: hasImage ? 180 : 120,
+              decoration: BoxDecoration(
+                gradient: hasImage
+                    ? null
+                    : const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFE0F2F1), Color(0xFFB2DFDB)],
+                      ),
+                color: hasImage ? Colors.grey.shade100 : null,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: hasImage
+                      ? const Color(0xFF00897B)
+                      : const Color(0xFF00897B).withOpacity(0.3),
+                  width: hasImage ? 2 : 1.5,
+                ),
+              ),
+              child: hasImage
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            _originalImageUrl,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                _buildCompressorPlaceholder(),
+                          ),
+                          Positioned(
+                            bottom: 8,
+                            right: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF00897B),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Typicons.camera,
+                                    color: Colors.white,
+                                    size: 12,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'تغییر عکس',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _buildCompressorPlaceholder(),
+            ),
+          ),
+
+          // --- تنظیمات ---
+          if (hasImage && !isProcessing) ...[
+            const SizedBox(height: 14),
+
+            // ابعاد
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    initialValue: '$_compressMaxWidth',
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'حداکثر عرض',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (v) =>
+                        _compressMaxWidth = int.tryParse(v) ?? 1280,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    initialValue: '$_compressMaxHeight',
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'حداکثر ارتفاع',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (v) =>
+                        _compressMaxHeight = int.tryParse(v) ?? 1280,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // کیفیت
+            Row(
+              children: [
+                const Text('کیفیت:', style: TextStyle(fontSize: 13)),
+                Expanded(
+                  child: Slider(
+                    value: _compressQuality,
+                    min: 0.1,
+                    max: 1.0,
+                    divisions: 18,
+                    label: '${(_compressQuality * 100).round()}%',
+                    onChanged: (v) => setState(() => _compressQuality = v),
+                  ),
+                ),
+                Text(
+                  '${(_compressQuality * 100).round()}%',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+
+            // فرمت
+            DropdownButtonFormField<String>(
+              value: _compressFormat,
+              decoration: const InputDecoration(
+                labelText: 'فرمت خروجی',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'image/jpeg', child: Text('JPG')),
+                DropdownMenuItem(value: 'image/webp', child: Text('WEBP')),
+                DropdownMenuItem(value: 'image/png', child: Text('PNG')),
+              ],
+              onChanged: (v) =>
+                  setState(() => _compressFormat = v ?? 'image/jpeg'),
+            ),
+            const SizedBox(height: 12),
+
+            // دکمه
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _runCompress,
+                icon: const Icon(Typicons.upload),
+                label: const Text('شروع کم‌کردن حجم'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00897B),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+
+          // --- Progress Bar ---
+          if (isProcessing) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: state.compressPercent / 100,
+                minHeight: 10,
+                backgroundColor: const Color(0xFF00897B).withOpacity(0.15),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  Color(0xFF00897B),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  state.compressStage,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                Text(
+                  '${state.compressPercent}%',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF00897B),
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+          // --- خطا ---
+          if (hasError) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(Typicons.warning, color: Colors.red.shade700, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      state.compressErrorMessage!,
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          // --- نتیجه ---
+          if (result != null &&
+              state.compressStatus == CompressStatus.success) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00897B).withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF00897B).withOpacity(0.25),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // پیش‌نمایش قبل/بعد
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(
+                      result.previewUrl,
+                      height: 120,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle,
+                        color: Color(0xFF00897B),
+                        size: 18,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'نتیجه',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Color(0xFF00897B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _buildResultRow('📦 حجم اصلی', result.originalSizeText),
+                  _buildResultRow('📉 حجم خروجی', result.compressedSizeText),
+                  _buildResultRow(
+                    '💰 کاهش',
+                    '${result.savedPercent.toStringAsFixed(1)}%',
+                    highlight: result.savedPercent >= 0
+                        ? Colors.green
+                        : Colors.orange,
+                  ),
+                  _buildResultRow(
+                    '📐 ابعاد اصلی',
+                    '${result.originalWidth} × ${result.originalHeight}',
+                  ),
+                  _buildResultRow(
+                    '📐 ابعاد خروجی',
+                    '${result.width} × ${result.height}',
+                  ),
+                  _buildResultRow(
+                    '🎚️ کیفیت',
+                    '${(result.quality * 100).round()}%',
+                  ),
+                  _buildResultRow('🧩 فرمت', result.format),
+
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: result.download,
+                      icon: const Icon(Typicons.download_outline),
+                      label: Text('دانلود (${result.outputName})'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00897B),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompressorPlaceholder() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.7),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Typicons.picture,
+              size: 28,
+              color: Color(0xFF00897B),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'برای انتخاب عکس کلیک کنید',
+            style: TextStyle(
+              fontSize: 12,
+              color: Color(0xFF00897B),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// یک سطر از جدول نتایج فشرده‌سازی
+  Widget _buildResultRow(String label, String value, {Color? highlight}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: highlight ?? const Color(0xFF1A237E),
             ),
           ),
         ],
@@ -1032,46 +1650,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final user = getIt<UserLocalStorage>();
     final hasDomain = user.userDomainUrl.isNotEmpty;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: _buildAppBar(),
-      body: RefreshIndicator(
-        onRefresh: _refreshWithLock,
-        color: const Color(0xFF3949AB),
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildWelcomeCard(
-                    expireColor: expireColor,
-                    expireStatus: expireStatus,
-                    formattedDate: formattedDate,
-                    remainingDays: remainingDays,
-                    expiryProgress: expiryProgress,
-                    hasDomain: hasDomain,
+    // 🔄 این ویجت باید روی هر تغییر وضعیت بلاک (همگام‌سازی + اسکن QR +
+    // کم‌کردن حجم) rebuild شود؛ در غیر این صورت نتیجه‌ی عملیات‌ها هرگز
+    // در UI نمایش داده نمی‌شود و «در حال اسکن...» برای همیشه می‌ماند.
+    return BlocBuilder<DashboardBloc, DashboardState>(
+      buildWhen: (previous, current) =>
+          previous.isSyncing != current.isSyncing ||
+          previous.qrStatus != current.qrStatus ||
+          previous.qrData != current.qrData ||
+          previous.qrErrorMessage != current.qrErrorMessage ||
+          previous.compressStatus != current.compressStatus ||
+          previous.compressPercent != current.compressPercent ||
+          previous.compressStage != current.compressStage ||
+          previous.compressErrorMessage != current.compressErrorMessage,
+      builder: (context, state) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          appBar: _buildAppBar(),
+          body: RefreshIndicator(
+            onRefresh: _refreshWithLock,
+            color: const Color(0xFF3949AB),
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildWelcomeCard(
+                        expireColor: expireColor,
+                        expireStatus: expireStatus,
+                        formattedDate: formattedDate,
+                        remainingDays: remainingDays,
+                        expiryProgress: expiryProgress,
+                        hasDomain: hasDomain,
+                      ),
+
+                      // 🧑‍💼 بخش مدیریت کاربران (فقط ادمین)
+                      if (getIt<RoleLocalStorage>().isAdmin) ...[
+                        const SizedBox(height: 16),
+                        _buildUserManagementSection(),
+                      ],
+
+                      _buildQRCodeSection(state),
+                      const SizedBox(height: 12),
+                      _buildCompressorSection(state),
+                      const SizedBox(height: 20),
+                    ],
                   ),
+                ),
 
-                  // 🧑‍💼 بخش مدیریت کاربران (فقط ادمین)
-                  if (getIt<RoleLocalStorage>().isAdmin) ...[
-                    const SizedBox(height: 16),
-                    _buildUserManagementSection(),
-                  ],
-
-                  _buildQRCodeSection(),
-                  const SizedBox(height: 20),
-                ],
-              ),
+                // 🔒 لایه‌ی شیمر تا اتمام همگام‌سازی اولیه
+                if (state.isSyncing) _buildSyncingOverlay(),
+              ],
             ),
-
-            // 🔒 لایه‌ی شیمر تا اتمام همگام‌سازی اولیه
-            if (_bloc.isSyncing) _buildSyncingOverlay(),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
