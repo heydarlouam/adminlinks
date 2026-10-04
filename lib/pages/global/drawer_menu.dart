@@ -243,7 +243,7 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  void _onSelectItem(int index) {
+  void _onSelectItem(BuildContext context, int index) {
     // 🔒 در حالت همگام‌سازی اجازه‌ی جابجایی صفحه را نده
     if (context.read<ProfileBloc>().state.isSyncing) return;
     setState(() => _selectedIndex = index);
@@ -271,7 +271,7 @@ class _MainScreenState extends State<MainScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      drawer: isLocked ? null : _buildDrawer(items),
+      drawer: isLocked ? null : _buildDrawer(context, items),
       body: _buildPage(currentKey),
     );
   }
@@ -279,7 +279,7 @@ class _MainScreenState extends State<MainScreen> {
   // ============================================================
   // 🎨 Drawer جدید
   // ============================================================
-  Widget _buildDrawer(List<Map<String, dynamic>> items) {
+  Widget _buildDrawer(BuildContext context, List<Map<String, dynamic>> items) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     return Drawer(
       backgroundColor: Colors.transparent,
@@ -321,7 +321,12 @@ class _MainScreenState extends State<MainScreen> {
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: _buildDrawerItem(item, isSelected, actualIndex),
+                    child: _buildDrawerItem(
+                      context,
+                      item,
+                      isSelected,
+                      actualIndex,
+                    ),
                   );
                 },
               ),
@@ -561,6 +566,7 @@ class _MainScreenState extends State<MainScreen> {
   // 🎨 آیتم منو
   // ============================================================
   Widget _buildDrawerItem(
+    BuildContext context,
     Map<String, dynamic> item,
     bool isSelected,
     int index,
@@ -573,7 +579,7 @@ class _MainScreenState extends State<MainScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _onSelectItem(index),
+        onTap: () => _onSelectItem(context, index),
         borderRadius: BorderRadius.circular(16),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
