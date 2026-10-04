@@ -4,6 +4,7 @@ import 'package:adminlinks/pages/banners/banner.dart';
 import 'package:adminlinks/pages/banners/bloc/banners_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_state.dart';
+import 'package:adminlinks/pages/cards/bloc/card_bloc.dart';
 import 'package:adminlinks/pages/cards/card_bank.dart';
 import 'package:adminlinks/pages/dashboard/dashboard.dart';
 import 'package:adminlinks/pages/links/links_screen.dart';
@@ -187,7 +188,10 @@ class _MainScreenState extends State<MainScreen> {
       case 'links':
         return LinksScreen(onMenuPressed: openDrawer);
       case 'cards':
-        return CardsScreen(onMenuPressed: openDrawer);
+        return BlocProvider<CardBloc>(
+          create: (_) => CardBloc(),
+          child: CardsScreen(onMenuPressed: openDrawer),
+        );
       case 'menu':
         return BlocProvider<MenuBloc>(
           create: (_) => MenuBloc(),

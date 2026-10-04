@@ -1,17 +1,12 @@
-import 'dart:async';
+import 'package:adminlinks/pages/cards/bloc/card_bloc.dart';
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/core/models/bank_card_model.dart';
-import 'package:adminlinks/core/models/bank_card_model.dart';
-import 'package:adminlinks/core/models/link_catalog_model.dart';
 import 'package:adminlinks/data/datasources/local/access_local_storage.dart';
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-import 'package:adminlinks/data/repositories/bank_card_repository.dart';
-import 'package:adminlinks/data/repositories/category_repository.dart';
 import 'package:adminlinks/injection.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -27,38 +22,19 @@ class CardsScreen extends StatefulWidget {
 }
 
 class _CardsScreenState extends State<CardsScreen> {
-  bool _isLoading = false;
-  List<Map<String, dynamic>> _bankCards = [];
-  List<Map<String, dynamic>> _bankCategories = [];
+  late final CardBloc _bloc;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _bloc = context.read<CardBloc>();
+    _bloc.add(const CardsLoadRequested());
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-
-    try {
-      final cards = await getIt<BankCardRepository>()
-          .getBankCards(getIt<UserLocalStorage>().userId)
-          .then((r) => r.fold((_) => <BankCardModel>[], (c) => c));
-      final bankCats = await getIt<CategoryRepository>()
-          .getCategoriesByType('card')
-          .then((r) => r.fold((_) => <LinkCatalogModel>[], (c) => c));
-
-      if (!mounted) return;
-      setState(() {
-        _bankCards = cards.map((c) => c.toMap()).toList();
-        _bankCategories = bankCats.map((c) => c.toMap()).toList();
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   void _showSuccessSnackbar(String message) {
@@ -115,7 +91,7 @@ class _CardsScreenState extends State<CardsScreen> {
   // 💳 انتخاب بانک
   // ============================================================
   void _showAddBankCardBottomSheet() {
-    if (_bankCategories.isEmpty) {
+    if (_bloc.state.bankCategories.isEmpty) {
       _showErrorSnackbar('هیچ بانکی برای انتخاب وجود ندارد');
       return;
     }
@@ -202,7 +178,7 @@ class _CardsScreenState extends State<CardsScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${_bankCategories.length} بانک موجود',
+                                '${_bloc.state.bankCategories.length} بانک موجود',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   color: Color(0xFFE65100),
@@ -230,10 +206,10 @@ class _CardsScreenState extends State<CardsScreen> {
                                     mainAxisSpacing: 12,
                                     childAspectRatio: 0.7,
                                   ),
-                              itemCount: _bankCategories.length,
+                              itemCount: _bloc.state.bankCategories.length,
                               itemBuilder: (context, index) {
-                                final bank = _bankCategories[index];
-                                final linkCount = _bankCards
+                                final bank = _bloc.state.bankCategories[index];
+                                final linkCount = _bloc.state.bankCards
                                     .where(
                                       (card) =>
                                           card['icon_url'] == bank['icon_url'],
@@ -384,7 +360,7 @@ class _CardsScreenState extends State<CardsScreen> {
     // 🚫 اگر حساب منقضی شده است، دیالوگ عمومی را نشان بده
     if (ExpiredAccountGuard.blockIfExpired(context)) return;
 
-    final existingCount = _bankCards
+    final existingCount = _bloc.state.bankCards
         .where((card) => card['icon_url'] == bank['icon_url'])
         .length;
 
@@ -485,13 +461,15 @@ class _CardsScreenState extends State<CardsScreen> {
                             required String shabaNumber,
                             required String fullname,
                           }) async {
-                            await _createBankCard(
-                              profileId: getIt<UserLocalStorage>().userId,
-                              cardNumber: cardNumber,
-                              shabaNumber: shabaNumber,
-                              iconUrl: bank['icon_url'] ?? '',
-                              nameFa: bank['name_fa'] ?? '',
-                              fullname: fullname,
+                            _bloc.add(
+                              BankCardCreated(
+                                profileId: getIt<UserLocalStorage>().userId,
+                                cardNumber: cardNumber,
+                                shabaNumber: shabaNumber,
+                                iconUrl: bank['icon_url'] ?? '',
+                                nameFa: bank['name_fa'] ?? '',
+                                fullname: fullname,
+                              ),
                             );
                           },
                     ),
@@ -607,15 +585,17 @@ class _CardsScreenState extends State<CardsScreen> {
                             required String shabaNumber,
                             required String fullname,
                           }) async {
-                            await _updateBankCard(
-                              documentId: card['id'],
-                              cardNumber: cardNumber,
-                              shabaNumber: shabaNumber,
-                              fullname: fullname,
+                            _bloc.add(
+                              BankCardUpdated(
+                                documentId: card['id'],
+                                cardNumber: cardNumber,
+                                shabaNumber: shabaNumber,
+                                fullname: fullname,
+                              ),
                             );
                           },
                       onDelete: () async {
-                        await _deleteBankCard(card['id']);
+                        _bloc.add(BankCardDeleted(card['id']));
                       },
                     ),
                   ),
@@ -631,122 +611,6 @@ class _CardsScreenState extends State<CardsScreen> {
   // ============================================================
   // 💾 CRUD
   // ============================================================
-  Future<void> _createBankCard({
-    required String profileId,
-    required String cardNumber,
-    required String shabaNumber,
-    required String iconUrl,
-    required String nameFa,
-    required String fullname,
-  }) async {
-    // 🛡 برای ثبت کارت بانکی نیاز به دسترسی cardnumber است
-    if (!_canAccessCardNumber) {
-      _showErrorSnackbar('برای ثبت کارت بانکی به دسترسی cardnumber نیاز دارید');
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    try {
-      final newCard = await getIt<BankCardRepository>().createBankCard(
-        profileId: profileId,
-        cardNumber: cardNumber,
-        shabaNumber: shabaNumber,
-        iconUrl: iconUrl,
-        nameFa: nameFa,
-        fullname: fullname,
-      );
-
-      newCard.fold(
-        (_) {
-          if (!mounted) return;
-          setState(() => _isLoading = false);
-          _showErrorSnackbar('خطا در افزودن کارت');
-        },
-        (card) {
-          if (!mounted) return;
-          setState(() {
-            _bankCards.add(card.toMap());
-            _isLoading = false;
-          });
-          _showSuccessSnackbar('کارت با موفقیت اضافه شد');
-        },
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _updateBankCard({
-    required String documentId,
-    required String cardNumber,
-    required String shabaNumber,
-    required String fullname,
-  }) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<BankCardRepository>().updateBankCard(
-        documentId: documentId,
-        cardNumber: cardNumber,
-        shabaNumber: shabaNumber,
-        fullname: fullname,
-      )).isRight();
-
-      if (success) {
-        if (!mounted) return;
-        setState(() {
-          final index = _bankCards.indexWhere(
-            (card) => card['id'] == documentId,
-          );
-          if (index != -1) {
-            _bankCards[index]['card_number'] = cardNumber;
-            _bankCards[index]['shaba_number'] = shabaNumber;
-            _bankCards[index]['fullname'] = fullname;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('کارت با موفقیت ویرایش شد');
-      } else {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش کارت');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
-
-  Future<void> _deleteBankCard(String documentId) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<BankCardRepository>().deleteBankCard(
-        documentId,
-      )).isRight();
-
-      if (success) {
-        if (!mounted) return;
-        setState(() {
-          _bankCards.removeWhere((card) => card['id'] == documentId);
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('کارت با موفقیت حذف شد');
-      } else {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف کارت');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
 
   // ============================================================
   // 🎨 AppBar
@@ -783,7 +647,7 @@ class _CardsScreenState extends State<CardsScreen> {
           ),
           child: IconButton(
             icon: const Icon(Typicons.arrows_cw, size: 20),
-            onPressed: _loadData,
+            onPressed: () => _bloc.add(const CardsLoadRequested()),
             tooltip: 'به‌روزرسانی',
           ),
         ),
@@ -800,9 +664,25 @@ class _CardsScreenState extends State<CardsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _buildCardsBody(),
+      body: BlocConsumer<CardBloc, CardState>(
+        listener: (context, state) {
+          final message = state.message;
+          if (message == null) return;
+          if (state.status == CardStatus.failure) {
+            _showErrorSnackbar(message);
+          } else {
+            _showSuccessSnackbar(message);
+          }
+        },
+        builder: (context, state) {
+          if (state.status == CardStatus.loading && state.bankCards.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return state.bankCards.isEmpty
+              ? _buildEmptyBody()
+              : _buildCardsBody();
+        },
+      ),
       floatingActionButton: _canAccessCardNumber
           ? FloatingActionButton.extended(
               onPressed: _showAddBankCardBottomSheet,
@@ -848,25 +728,29 @@ class _CardsScreenState extends State<CardsScreen> {
     );
   }
 
-  Widget _buildCardsBody() {
-    if (_bankCards.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _loadData,
-        color: const Color(0xFFFFA000),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            _buildAccessInfo(),
-            const SizedBox(height: 40),
-            _buildEmptyState(),
-          ],
-        ),
-      );
-    }
-
+  Widget _buildEmptyBody() {
     return RefreshIndicator(
-      onRefresh: _loadData,
+      onRefresh: () async {
+        _bloc.add(const CardsLoadRequested());
+      },
+      color: const Color(0xFFFFA000),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildAccessInfo(),
+          const SizedBox(height: 40),
+          _buildEmptyState(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCardsBody() {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _bloc.add(const CardsLoadRequested());
+      },
       color: const Color(0xFFFFA000),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -875,7 +759,7 @@ class _CardsScreenState extends State<CardsScreen> {
           _buildAccessInfo(),
           _buildStatsRow(),
           const SizedBox(height: 16),
-          ..._bankCards.asMap().entries.map((entry) {
+          ..._bloc.state.bankCards.asMap().entries.map((entry) {
             return _buildBankCardWidget(entry.value, entry.key + 1);
           }),
         ],
@@ -887,7 +771,10 @@ class _CardsScreenState extends State<CardsScreen> {
   // 📊 آمار
   // ============================================================
   Widget _buildStatsRow() {
-    final uniqueBanks = _bankCards.map((c) => c['icon_url']).toSet().length;
+    final uniqueBanks = _bloc.state.bankCards
+        .map((c) => c['icon_url'])
+        .toSet()
+        .length;
 
     return Row(
       children: [
@@ -895,7 +782,7 @@ class _CardsScreenState extends State<CardsScreen> {
           child: _buildStatCard(
             icon: Typicons.credit_card,
             label: 'کل کارت‌ها',
-            value: '${_bankCards.length}',
+            value: '${_bloc.state.bankCards.length}',
             color: const Color(0xFFFFA000),
           ),
         ),
