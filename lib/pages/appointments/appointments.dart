@@ -1,15 +1,9 @@
-import 'dart:async';
-
+import 'package:adminlinks/pages/appointments/bloc/appointment_bloc.dart';
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
-import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 
-import 'package:adminlinks/core/models/appointment_model.dart';
-import 'package:adminlinks/data/repositories/appointment_repository.dart';
-import 'package:adminlinks/injection.dart';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -25,14 +19,7 @@ class AppointmentsScreen extends StatefulWidget {
 }
 
 class _AppointmentsScreenState extends State<AppointmentsScreen> {
-  bool _isLoading = false;
-
-  List<Map<String, dynamic>> _appointments = [];
-  int _currentPage = 0;
-  int _totalDocuments = 0;
-  bool _hasMoreData = true;
-  bool _isLoadingMore = false;
-  final int _limit = 20;
+  late final AppointmentBloc _bloc;
 
   static const Color _primaryOrange = Color(0xFFE64A19);
   static const Color _darkOrange = Color(0xFFBF360C);
@@ -40,65 +27,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAppointments(reset: true);
+    _bloc = context.read<AppointmentBloc>();
+    _bloc.add(const AppointmentsLoadRequested());
   }
 
-  // ============================================================
-  // 📥 بارگذاری نوبت‌ها
-  // ============================================================
-  Future<void> _loadAppointments({bool reset = true}) async {
-    if (reset) {
-      setState(() {
-        _isLoading = true;
-        _currentPage = 0;
-        _appointments = [];
-        _hasMoreData = true;
-        _isLoadingMore = false;
-      });
-    }
-
-    try {
-      final newAppointments = await getIt<AppointmentRepository>()
-          .getAppointments(
-            profileId: getIt<UserLocalStorage>().userId,
-            offset: _currentPage * _limit,
-            limit: _limit,
-          )
-          .then((r) => r.fold((_) => <AppointmentModel>[], (a) => a));
-
-      final total = await getIt<AppointmentRepository>()
-          .getAppointmentsCount(getIt<UserLocalStorage>().userId)
-          .then((r) => r.fold((_) => 0, (t) => t));
-
-      if (!mounted) return;
-
-      _totalDocuments = total;
-      _hasMoreData = (_currentPage * _limit + _limit) < total;
-
-      setState(() {
-        if (reset) {
-          _appointments = newAppointments.map((a) => a.toMap()).toList();
-        } else {
-          _appointments.addAll(newAppointments.map((a) => a.toMap()));
-        }
-        _currentPage++;
-        _isLoading = false;
-        _isLoadingMore = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _isLoadingMore = false;
-      });
-      _showErrorSnackbar('خطا در بارگذاری: $e');
-    }
-  }
-
-  Future<void> _loadMoreAppointments() async {
-    if (_isLoadingMore || !_hasMoreData) return;
-    setState(() => _isLoadingMore = true);
-    await _loadAppointments(reset: false);
+  @override
+  void dispose() {
+    _bloc.close();
+    super.dispose();
   }
 
   // ============================================================
@@ -327,10 +263,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               }
 
                               Navigator.of(modalSheetContext).pop();
-                              await _updateAppointment(
-                                documentId: appointment['id'],
-                                startTime: start,
-                                endTime: end,
+                              _bloc.add(
+                                AppointmentTimeUpdated(
+                                  documentId: appointment['id'],
+                                  startTime: start,
+                                  endTime: end,
+                                ),
                               );
                             },
                             style: ElevatedButton.styleFrom(
@@ -366,45 +304,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   // ============================================================
   // 💾 به‌روزرسانی زمان
   // ============================================================
-  Future<void> _updateAppointment({
-    required String documentId,
-    required String startTime,
-    required String endTime,
-  }) async {
-    setState(() => _isLoading = true);
-
-    try {
-      final success =
-          (await getIt<AppointmentRepository>().updateAppointmentTime(
-            documentId: documentId,
-            startTime: startTime,
-            endTime: endTime,
-          )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          final index = _appointments.indexWhere(
-            (item) => item['id'] == documentId,
-          );
-          if (index != -1) {
-            _appointments[index]['appointment_time_start'] = startTime;
-            _appointments[index]['appointment_time_end'] = endTime;
-          }
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('زمان نوبت با موفقیت ویرایش شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در ویرایش زمان');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
-  }
 
   // ============================================================
   // 🗑️ حذف نوبت
@@ -577,31 +476,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
     if (confirm != true) return;
 
-    setState(() => _isLoading = true);
-
-    try {
-      final success = (await getIt<AppointmentRepository>().deleteAppointment(
-        documentId,
-      )).isRight();
-
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          _appointments.removeWhere((item) => item['id'] == documentId);
-          _totalDocuments = _totalDocuments > 0 ? _totalDocuments - 1 : 0;
-          _isLoading = false;
-        });
-        _showSuccessSnackbar('نوبت با موفقیت حذف شد');
-      } else {
-        setState(() => _isLoading = false);
-        _showErrorSnackbar('خطا در حذف نوبت');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('خطا: $e');
-    }
+    _bloc.add(AppointmentDeleted(documentId));
   }
 
   // ============================================================
@@ -639,7 +514,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ),
           child: IconButton(
             icon: const Icon(Typicons.arrows_cw, size: 20),
-            onPressed: () => _loadAppointments(reset: true),
+            onPressed: () => _bloc.add(const AppointmentsLoadRequested()),
             tooltip: 'به‌روزرسانی',
           ),
         ),
@@ -656,11 +531,26 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
       appBar: _buildAppBar(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _appointments.isEmpty
-          ? _buildEmptyState()
-          : _buildAppointmentsList(),
+      body: BlocConsumer<AppointmentBloc, AppointmentState>(
+        listener: (context, state) {
+          final message = state.message;
+          if (message == null) return;
+          if (state.status == AppointmentStatus.failure) {
+            _showErrorSnackbar(message);
+          } else {
+            _showSuccessSnackbar(message);
+          }
+        },
+        builder: (context, state) {
+          if (state.status == AppointmentStatus.loading &&
+              state.appointments.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return state.appointments.isEmpty
+              ? _buildEmptyState()
+              : _buildAppointmentsList();
+        },
+      ),
     );
   }
 
@@ -669,7 +559,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   // ============================================================
   Widget _buildEmptyState() {
     return RefreshIndicator(
-      onRefresh: () => _loadAppointments(reset: true),
+      onRefresh: () async {
+        _bloc.add(const AppointmentsLoadRequested());
+      },
       color: _primaryOrange,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -721,21 +613,23 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   Widget _buildAppointmentsList() {
     // آمار
     final statusCounts = <String, int>{};
-    for (final a in _appointments) {
+    for (final a in _bloc.state.appointments) {
       final s = a['status']?.toString() ?? 'registered';
       statusCounts[s] = (statusCounts[s] ?? 0) + 1;
     }
 
     return RefreshIndicator(
-      onRefresh: () => _loadAppointments(reset: true),
+      onRefresh: () async {
+        _bloc.add(const AppointmentsLoadRequested());
+      },
       color: _primaryOrange,
       child: NotificationListener<ScrollNotification>(
         onNotification: (ScrollNotification scrollInfo) {
           if (scrollInfo.metrics.pixels >=
                   scrollInfo.metrics.maxScrollExtent - 100 &&
-              !_isLoadingMore &&
-              _hasMoreData) {
-            _loadMoreAppointments();
+              !_bloc.state.isLoadingMore &&
+              _bloc.state.hasMoreData) {
+            _bloc.add(const AppointmentsMoreLoaded());
           }
           return true;
         },
@@ -750,7 +644,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   child: _buildStatCard(
                     icon: Typicons.calendar,
                     label: 'کل نوبت‌ها',
-                    value: '$_totalDocuments',
+                    value: '${_bloc.state.totalDocuments}',
                     color: _primaryOrange,
                   ),
                 ),
@@ -790,12 +684,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             const SizedBox(height: 16),
 
             // 📋 لیست
-            ..._appointments.asMap().entries.map((entry) {
+            ..._bloc.state.appointments.asMap().entries.map((entry) {
               return _buildAppointmentCard(entry.value, entry.key + 1);
             }),
 
             // لود بیشتر
-            if (_hasMoreData)
+            if (_bloc.state.hasMoreData)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
                 child: Center(

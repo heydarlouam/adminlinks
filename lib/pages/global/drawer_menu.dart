@@ -20,6 +20,7 @@ import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 import 'package:adminlinks/data/repositories/auth_repository.dart';
 import 'package:adminlinks/injection.dart';
 
+import 'package:adminlinks/pages/appointments/bloc/appointment_bloc.dart';
 import 'package:adminlinks/pages/appointments/appointments.dart';
 import 'package:adminlinks/pages/working_hours/bloc/working_hours_bloc.dart';
 import 'package:adminlinks/pages/working_hours/working_hours.dart';
@@ -210,7 +211,10 @@ class _MainScreenState extends State<MainScreen> {
           child: WorkingHoursScreen(onMenuPressed: openDrawer),
         );
       case 'appointments':
-        return AppointmentsScreen(onMenuPressed: openDrawer);
+        return BlocProvider<AppointmentBloc>(
+          create: (_) => AppointmentBloc(),
+          child: AppointmentsScreen(onMenuPressed: openDrawer),
+        );
       case 'banners':
         return BlocProvider<BannersBloc>(
           create: (_) => BannersBloc(),
