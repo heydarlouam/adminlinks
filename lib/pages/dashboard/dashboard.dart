@@ -10,6 +10,7 @@ import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
 import 'package:adminlinks/data/repositories/user_repository.dart';
 import 'package:adminlinks/injection.dart';
 
+import 'package:adminlinks/pages/users/bloc/user_management_bloc.dart';
 import 'package:adminlinks/pages/users/user_management.dart';
 import 'package:adminlinks/utils/shimmer_loading.dart';
 import 'package:flutter/foundation.dart';
@@ -969,7 +970,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const UserManagementScreen()),
+          MaterialPageRoute(
+            builder: (_) => BlocProvider<UserManagementBloc>(
+              create: (_) => UserManagementBloc(),
+              child: const UserManagementScreen(),
+            ),
+          ),
         );
       },
       child: Container(

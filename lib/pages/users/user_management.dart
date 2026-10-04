@@ -1,13 +1,14 @@
 import 'package:adminlinks/data/datasources/local/user_local_storage.dart';
-
-import 'package:adminlinks/core/models/user_model.dart';
 import 'package:adminlinks/data/repositories/user_repository.dart';
 import 'package:adminlinks/injection.dart';
+
+import 'package:adminlinks/pages/users/bloc/user_management_bloc.dart';
 
 import 'package:adminlinks/utils/user_avatar.dart';
 import 'package:adminlinks/utils/user_expiry.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -20,9 +21,7 @@ class UserManagementScreen extends StatefulWidget {
 }
 
 class _UserManagementScreenState extends State<UserManagementScreen> {
-  List<Map<String, dynamic>> _users = [];
-  bool _isLoading = true;
-  String? _error;
+  late final UserManagementBloc _bloc;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -30,37 +29,16 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _loadUsers();
+    _bloc = context.read<UserManagementBloc>();
+    _bloc.add(const UsersLoadRequested());
   }
 
   @override
   void dispose() {
+    _bloc.close();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadUsers() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-    try {
-      final users = await getIt<UserRepository>().listUsers().then(
-        (r) => r.fold((_) => <UserModel>[], (u) => u),
-      );
-      if (!mounted) return;
-      setState(() {
-        _users = users.map((u) => u.toMap()).toList();
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'خطا در بارگذاری کاربران: $e';
-        _isLoading = false;
-      });
-    }
   }
 
   List<String> _parsePageTypes(dynamic value) {
@@ -74,9 +52,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   List<Map<String, dynamic>> get _filteredUsers {
-    if (_searchQuery.trim().isEmpty) return _users;
+    final users = _bloc.state.users;
+    if (_searchQuery.trim().isEmpty) return users;
     final query = _searchQuery.trim().toLowerCase();
-    return _users.where((user) {
+    return users.where((user) {
       final name = (user['fullname']?.toString() ?? '').toLowerCase();
       final path = (user['path_url']?.toString() ?? '').toLowerCase();
       final phone = (user['phone']?.toString() ?? '').toLowerCase();
@@ -112,7 +91,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         actions: [
           IconButton(
             icon: const Icon(Typicons.arrows_cw),
-            onPressed: _loadUsers,
+            onPressed: () => _bloc.add(const UsersLoadRequested()),
             tooltip: 'بارگذاری مجدد',
           ),
           const SizedBox(width: 8),
@@ -131,9 +110,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     );
   }
 
+  void _showErrorSnackbar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Widget _buildSearchAndStats() {
-    final total = _users.length;
-    final expired = _users.where((u) => isUserExpired(u)).length;
+    final total = _bloc.state.users.length;
+    final expired = _bloc.state.users.where((u) => isUserExpired(u)).length;
     final active = total - expired;
 
     return Container(
@@ -288,68 +277,79 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF3949AB)),
-      );
-    }
+    return BlocConsumer<UserManagementBloc, UserManagementState>(
+      listener: (context, state) {
+        final message = state.message;
+        if (message == null) return;
+        if (state.status == UserManagementStatus.failure) {
+          _showErrorSnackbar(message);
+        }
+      },
+      builder: (context, state) {
+        if (state.status == UserManagementStatus.loading) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFF3949AB)),
+          );
+        }
 
-    if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Typicons.warning, size: 48, color: Colors.red),
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red, fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: _loadUsers,
-                icon: const Icon(Typicons.arrows_cw, size: 18),
-                label: const Text('تلاش مجدد'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF3949AB),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+        if (state.status == UserManagementStatus.failure) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Typicons.warning, size: 48, color: Colors.red),
+                  const SizedBox(height: 12),
+                  Text(
+                    state.message ?? 'خطا در بارگذاری کاربران',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.red, fontSize: 14),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () => _bloc.add(const UsersLoadRequested()),
+                    icon: const Icon(Typicons.arrows_cw, size: 18),
+                    label: const Text('تلاش مجدد'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF3949AB),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      );
-    }
+            ),
+          );
+        }
 
-    final users = _filteredUsers;
+        final users = _filteredUsers;
 
-    if (_users.isEmpty) {
-      return _buildEmptyState(
-        'کاربری یافت نشد',
-        'هنوز هیچ کاربری ثبت نشده است',
-      );
-    }
+        if (state.users.isEmpty) {
+          return _buildEmptyState(
+            'کاربری یافت نشد',
+            'هنوز هیچ کاربری ثبت نشده است',
+          );
+        }
 
-    if (users.isEmpty) {
-      return _buildEmptyState(
-        'نتیجه‌ای یافت نشد',
-        'برای «$_searchQuery» کاربری پیدا نشد',
-      );
-    }
+        if (users.isEmpty) {
+          return _buildEmptyState(
+            'نتیجه‌ای یافت نشد',
+            'برای «$_searchQuery» کاربری پیدا نشد',
+          );
+        }
 
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: users.length,
-      itemBuilder: (context, index) {
-        final user = users[index];
-        return _buildUserCard(user);
+        return ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          itemCount: users.length,
+          itemBuilder: (context, index) {
+            final user = users[index];
+            return _buildUserCard(user);
+          },
+        );
       },
     );
   }
@@ -432,7 +432,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           UserDetailScreen(user: user, pageTypes: pageTypes),
                     ),
                   );
-                  if (changed == true) _loadUsers();
+                  if (changed == true) {
+                    _bloc.add(const UsersLoadRequested());
+                  }
                 },
           child: Padding(
             padding: const EdgeInsets.all(14),
