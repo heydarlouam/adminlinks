@@ -1,4 +1,5 @@
 import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/pages/profile/bloc/profile_section_bloc.dart';
@@ -818,7 +819,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (!state.isLoggedIn && state.status == ProfileSectionStatus.success) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) => const AuthScreen()),
+            MaterialPageRoute(
+              builder: (context) => BlocProvider<AuthBloc>(
+                create: (_) => AuthBloc(),
+                child: const AuthScreen(),
+              ),
+            ),
           );
         }
       },

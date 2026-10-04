@@ -1,10 +1,9 @@
 import 'package:adminlinks/pages/auth/auth_login.dart';
-
-import 'package:adminlinks/data/repositories/auth_repository.dart';
-import 'package:adminlinks/injection.dart';
+import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluttericon/typicons_icons.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -16,7 +15,8 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen>
     with TickerProviderStateMixin {
-  bool _isLoading = false;
+  late final AuthBloc _bloc;
+
   bool _obscurePassword = true;
 
   final TextEditingController _emailController = TextEditingController();
@@ -43,6 +43,8 @@ class _RegisterScreenState extends State<RegisterScreen>
   @override
   void initState() {
     super.initState();
+
+    _bloc = context.read<AuthBloc>();
 
     _fadeController = AnimationController(
       vsync: this,
@@ -95,78 +97,19 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   // ============================================================
-  // 📝 ثبت‌نام
+  // 📝 ثبت‌نام (ارسال رویداد به BLoC)
   // ============================================================
-  Future<void> _register() async {
+  void _register() {
     // ۱. اعتبارسنجی فرم
     if (!_formKey.currentState!.validate()) return;
 
-    // ۲. غیرفعال کردن دکمه و نمایش لودینگ
-    setState(() => _isLoading = true);
-
-    // ۳. ارسال درخواست
-    final result = await getIt<AuthRepository>().registerUser(
-      email: _emailController.text.trim(),
-      password: _passwordController.text.trim(),
-      apikeyPanel: _apikeyPanelController.text.trim(),
-      pathUrl: _usernameController.text.trim(),
-    );
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    // ۴. نمایش نتیجه
-    result.fold(
-      (failure) {
-        // ❌ خطا
-        _showSnackbar(
-          'خطا در ثبت‌نام',
-          failure.message.isNotEmpty ? failure.message : 'خطای ناشناخته',
-          isError: true,
-        );
-      },
-      (_) {
-        // ✅ ثبت‌نام موفق بود
-        // ۱) ذخیرهٔ ایمیل/رمز در سیستم Autofill مرورگر (برای دفعات بعد)
-        TextInput.finishAutofillContext();
-
-        // ۲) ذخیرهٔ ایمیل در SharedPreferences (مرا به خاطر بسپار)
-        // ۳) رفتن به صفحهٔ لاگین با ایمیل و رمز پر شده + لاگین خودکار
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => AuthScreen(
-              initialEmail: _emailController.text.trim(),
-              initialPassword: _passwordController.text.trim(),
-              autoLogin: true,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ============================================================
-  // 🚨 نمایش اسنک‌بار
-  // ============================================================
-  void _showSnackbar(String title, String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text('$title: $message')),
-          ],
-        ),
-        backgroundColor: isError ? Colors.red.shade600 : Colors.green.shade600,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 4),
+    // ۲. ارسال رویداد به BLoC
+    _bloc.add(
+      AuthRegisterRequested(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+        apikeyPanel: _apikeyPanelController.text.trim(),
+        pathUrl: _usernameController.text.trim(),
       ),
     );
   }
@@ -179,75 +122,126 @@ class _RegisterScreenState extends State<RegisterScreen>
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width > 600;
 
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_primaryDark, _primaryMid, _primaryLight],
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              // 🎨 دایره‌های تزئینی پس‌زمینه
-              _buildDecorativeCircle(
-                top: -80,
-                right: -80,
-                size: 250,
-                opacity: 0.08,
-              ),
-              _buildDecorativeCircle(
-                bottom: -100,
-                left: -60,
-                size: 300,
-                opacity: 0.06,
-              ),
-
-              // 📱 محتوای اصلی
-              Center(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isWide ? size.width * 0.25 : 24,
-                    vertical: 24,
+    return BlocConsumer<AuthBloc, AuthState>(
+      listener: (context, state) {
+        if (state.message != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  Icon(
+                    state.status == AuthStatus.failure
+                        ? Icons.error_outline
+                        : Icons.check_circle_outline,
+                    color: Colors.white,
                   ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // 🎬 لوگو با انیمیشن
-                        ScaleTransition(
-                          scale: _logoScaleAnimation,
-                          child: _buildLogo(),
-                        ),
-                        const SizedBox(height: 24),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(state.message!)),
+                ],
+              ),
+              backgroundColor: state.status == AuthStatus.failure
+                  ? Colors.red.shade600
+                  : Colors.green.shade600,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              margin: const EdgeInsets.all(16),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
 
-                        // 🎬 کارت ثبت‌نام
-                        FadeTransition(
-                          opacity: _fadeAnimation,
-                          child: SlideTransition(
-                            position: _slideAnimation,
-                            child: _buildRegisterCard(),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
+        // ✅ ثبت‌نام موفق: رفتن به صفحهٔ لاگین با لاگین خودکار
+        if (state.status == AuthStatus.success) {
+          // ۱) ذخیرهٔ ایمیل/رمز در سیستم Autofill مرورگر (برای دفعات بعد)
+          TextInput.finishAutofillContext();
 
-                        // 🎬 فوتر
-                        FadeTransition(
-                          opacity: _fadeAnimation,
-                          child: _buildFooter(),
+          // ۲) رفتن به صفحهٔ لاگین با ایمیل و رمز پر شده + لاگین خودکار
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => AuthScreen(
+                initialEmail: _emailController.text.trim(),
+                initialPassword: _passwordController.text.trim(),
+                autoLogin: true,
+              ),
+            ),
+          );
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_primaryDark, _primaryMid, _primaryLight],
+              ),
+            ),
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  // 🎨 دایره‌های تزئینی پس‌زمینه
+                  _buildDecorativeCircle(
+                    top: -80,
+                    right: -80,
+                    size: 250,
+                    opacity: 0.08,
+                  ),
+                  _buildDecorativeCircle(
+                    bottom: -100,
+                    left: -60,
+                    size: 300,
+                    opacity: 0.06,
+                  ),
+
+                  // 📱 محتوای اصلی
+                  Center(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isWide ? size.width * 0.25 : 24,
+                        vertical: 24,
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // 🎬 لوگو با انیمیشن
+                            ScaleTransition(
+                              scale: _logoScaleAnimation,
+                              child: _buildLogo(),
+                            ),
+                            const SizedBox(height: 24),
+
+                            // 🎬 کارت ثبت‌نام
+                            FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: SlideTransition(
+                                position: _slideAnimation,
+                                child: _buildRegisterCard(),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+
+                            // 🎬 فوتر
+                            FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: _buildFooter(),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -442,13 +436,16 @@ class _RegisterScreenState extends State<RegisterScreen>
 
           // 🔙 لینک بازگشت به لاگین
           TextButton(
-            onPressed: _isLoading
+            onPressed: _bloc.state.status == AuthStatus.loading
                 ? null
                 : () {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const AuthScreen(),
+                        builder: (context) => BlocProvider<AuthBloc>(
+                          create: (_) => AuthBloc(),
+                          child: const AuthScreen(),
+                        ),
                       ),
                     );
                   },
@@ -496,7 +493,9 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ),
         TextFormField(
-          enabled: !_isLoading,
+          enabled:
+              _bloc.state.status !=
+              AuthStatus.loading, // ✅ غیرفعال در حین لودینگ
           controller: controller,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
@@ -553,17 +552,18 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   // 🎯 دکمه ثبت‌نام با گرادیانت
   Widget _buildRegisterButton() {
+    final isLoading = _bloc.state.status == AuthStatus.loading;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       height: 56,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: _isLoading
+          colors: isLoading
               ? [_primaryMid.withOpacity(0.5), _primaryLight.withOpacity(0.5)]
               : [_primaryMid, _primaryLight],
         ),
         borderRadius: BorderRadius.circular(14),
-        boxShadow: _isLoading
+        boxShadow: isLoading
             ? []
             : [
                 BoxShadow(
@@ -576,10 +576,10 @@ class _RegisterScreenState extends State<RegisterScreen>
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _isLoading ? null : _register,
+          onTap: isLoading ? null : _register,
           borderRadius: BorderRadius.circular(14),
           child: Center(
-            child: _isLoading
+            child: isLoading
                 ? const SizedBox(
                     height: 24,
                     width: 24,

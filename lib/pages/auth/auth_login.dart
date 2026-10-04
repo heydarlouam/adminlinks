@@ -1,17 +1,12 @@
-import 'dart:async';
-
-import 'package:adminlinks/pages/global/drawer_menu.dart';
+import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 import 'package:adminlinks/pages/auth/register_screen.dart';
-import 'package:adminlinks/data/datasources/local/role_local_storage.dart';
-import 'package:adminlinks/data/repositories/auth_repository.dart';
-import 'package:adminlinks/injection.dart';
+import 'package:adminlinks/pages/global/drawer_menu.dart';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluttericon/typicons_icons.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
@@ -35,9 +30,9 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
-  bool _isLoading = false;
+  late final AuthBloc _bloc;
+
   bool _obscurePassword = true;
-  bool _rememberMe = false;
 
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -59,6 +54,8 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+
+    _bloc = context.read<AuthBloc>();
 
     _fadeController = AnimationController(
       vsync: this,
@@ -100,8 +97,6 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
     // بارگذاری remember me
     _loadRememberMe();
-
-    // 📝 مقادیر اولیه (مثلاً بعد از ثبت‌نام)
     if (widget.initialEmail != null) {
       _emailController.text = widget.initialEmail!;
     }
@@ -123,12 +118,10 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     final remember = prefs.getBool('remember_me') ?? false;
 
     if (mounted) {
-      setState(() {
-        _rememberMe = remember;
-        if (remember && savedEmail.isNotEmpty) {
-          _emailController.text = savedEmail;
-        }
-      });
+      _bloc.add(AuthRememberMeToggled(remember));
+      if (remember && savedEmail.isNotEmpty) {
+        _emailController.text = savedEmail;
+      }
     }
   }
 
@@ -143,94 +136,14 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   }
 
   // ============================================================
-  // 🔐 لاگین (همون منطق قبلی + remember me)
+  // 🔐 لاگین (ارسال رویداد به BLoC)
   // ============================================================
-  Future<void> _login() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
-
-    if (email.isEmpty || password.isEmpty) {
-      _showSnackbar(
-        'خطا',
-        'لطفاً ایمیل و رمز عبور را وارد کنید',
-        isError: true,
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    final authRepository = getIt<AuthRepository>();
-
-    final result = await authRepository.signInWithEmail(
-      email: email,
-      password: password,
-    );
-
-    await result.fold(
-      (failure) async {
-        setState(() => _isLoading = false);
-        _showSnackbar(
-          'خطا',
-          failure.message.isNotEmpty
-              ? failure.message
-              : 'ایمیل یا رمز عبور اشتباه است',
-          isError: true,
-        );
-      },
-      (_) async {
-        // ✅ ذخیره remember me
-        final prefs = await SharedPreferences.getInstance();
-        if (_rememberMe) {
-          await prefs.setString('saved_email', email);
-          await prefs.setBool('remember_me', true);
-        } else {
-          await prefs.remove('saved_email');
-          await prefs.setBool('remember_me', false);
-        }
-
-        // 🧑‍💼 ذخیره نقش کاربر (admin / user) از app_metadata
-        final role =
-            Supabase.instance.client.auth.currentUser?.appMetadata['role']
-                ?.toString() ??
-            'user';
-        await getIt<RoleLocalStorage>().setUserRole(role);
-        print('🧑‍💼 LOGIN: role saved = $role');
-
-        // 📦 تنظیمات فضای ابری (Arvan) در داشبورد و از طریق
-        // `refreshProfileFromPanel` در حافظهٔ محلی ذخیره می‌شوند.
-        TextInput.finishAutofillContext();
-        setState(() => _isLoading = false);
-        _showSnackbar('موفقیت', 'ورود با موفقیت انجام شد');
-
-        if (mounted) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const MainScreen()),
-          );
-        }
-      },
-    );
-  }
-
-  void _showSnackbar(String title, String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text('$title: $message')),
-          ],
-        ),
-        backgroundColor: isError ? Colors.red.shade600 : Colors.green.shade600,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 3),
+  void _login() {
+    _bloc.add(
+      AuthLoginRequested(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+        rememberMe: _bloc.state.rememberMe,
       ),
     );
   }
@@ -243,80 +156,122 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width > 600;
 
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_primaryDark, _primaryMid, _primaryLight],
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              // 🎨 دایره‌های تزئینی پس‌زمینه
-              _buildDecorativeCircle(
-                top: -80,
-                right: -80,
-                size: 250,
-                opacity: 0.08,
-              ),
-              _buildDecorativeCircle(
-                bottom: -100,
-                left: -60,
-                size: 300,
-                opacity: 0.06,
-              ),
-              _buildDecorativeCircle(
-                top: size.height * 0.3,
-                right: -40,
-                size: 120,
-                opacity: 0.05,
-              ),
-
-              // 📱 محتوای اصلی
-              Center(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isWide ? size.width * 0.25 : 24,
-                    vertical: 24,
+    return BlocConsumer<AuthBloc, AuthState>(
+      listener: (context, state) {
+        if (state.message != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  Icon(
+                    state.status == AuthStatus.failure
+                        ? Icons.error_outline
+                        : Icons.check_circle_outline,
+                    color: Colors.white,
                   ),
-                  child: AutofillGroup(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // 🎬 لوگو با انیمیشن
-                        ScaleTransition(
-                          scale: _logoScaleAnimation,
-                          child: _buildLogo(),
-                        ),
-                        const SizedBox(height: 24),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(state.message!)),
+                ],
+              ),
+              backgroundColor: state.status == AuthStatus.failure
+                  ? Colors.red.shade600
+                  : Colors.green.shade600,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              margin: const EdgeInsets.all(16),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
 
-                        // 🎬 کارت لاگین
-                        FadeTransition(
-                          opacity: _fadeAnimation,
-                          child: SlideTransition(
-                            position: _slideAnimation,
-                            child: _buildLoginCard(),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
+        // ✅ ورود موفق: رفتن به صفحهٔ اصلی
+        if (state.isAuthenticated && state.status == AuthStatus.success) {
+          TextInput.finishAutofillContext();
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const MainScreen()),
+          );
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_primaryDark, _primaryMid, _primaryLight],
+              ),
+            ),
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  // 🎨 دایره‌های تزئینی پس‌زمینه
+                  _buildDecorativeCircle(
+                    top: -80,
+                    right: -80,
+                    size: 250,
+                    opacity: 0.08,
+                  ),
+                  _buildDecorativeCircle(
+                    bottom: -100,
+                    left: -60,
+                    size: 300,
+                    opacity: 0.06,
+                  ),
+                  _buildDecorativeCircle(
+                    top: size.height * 0.3,
+                    right: -40,
+                    size: 120,
+                    opacity: 0.05,
+                  ),
 
-                        // 🎬 فوتر
-                        FadeTransition(
-                          opacity: _fadeAnimation,
-                          child: _buildFooter(),
+                  // 📱 محتوای اصلی
+                  Center(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isWide ? size.width * 0.25 : 24,
+                        vertical: 24,
+                      ),
+                      child: AutofillGroup(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // 🎬 لوگو با انیمیشن
+                            ScaleTransition(
+                              scale: _logoScaleAnimation,
+                              child: _buildLogo(),
+                            ),
+                            const SizedBox(height: 24),
+
+                            // 🎬 کارت لاگین
+                            FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: SlideTransition(
+                                position: _slideAnimation,
+                                child: _buildLoginCard(),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+
+                            // 🎬 فوتر
+                            FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: _buildFooter(),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -484,7 +439,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
               // Remember me
               InkWell(
                 onTap: () {
-                  setState(() => _rememberMe = !_rememberMe);
+                  _bloc.add(AuthRememberMeToggled(!_bloc.state.rememberMe));
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
@@ -499,16 +454,18 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                         width: 20,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: _rememberMe ? _primaryMid : Colors.transparent,
+                          color: _bloc.state.rememberMe
+                              ? _primaryMid
+                              : Colors.transparent,
                           border: Border.all(
-                            color: _rememberMe
+                            color: _bloc.state.rememberMe
                                 ? _primaryMid
                                 : Colors.grey.shade400,
                             width: 2,
                           ),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: _rememberMe
+                        child: _bloc.state.rememberMe
                             ? const Icon(
                                 Icons.check,
                                 color: Colors.white,
@@ -531,9 +488,11 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
               const Spacer(),
               TextButton(
                 onPressed: () {
-                  _showSnackbar(
-                    'به زودی',
-                    'بازیابی رمز عبور به زودی اضافه می‌شود',
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('بازیابی رمز عبور به زودی اضافه می‌شود'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
                   );
                 },
                 style: TextButton.styleFrom(
@@ -560,13 +519,16 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
           // 📝 لینک رفتن به صفحه ثبت‌نام
           TextButton(
-            onPressed: _isLoading
+            onPressed: _bloc.state.status == AuthStatus.loading
                 ? null
                 : () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const RegisterScreen(),
+                        builder: (context) => BlocProvider<AuthBloc>(
+                          create: (_) => AuthBloc(),
+                          child: const RegisterScreen(),
+                        ),
                       ),
                     );
                   },
@@ -612,7 +574,8 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
           ),
         ),
         TextFormField(
-          enabled: !_isLoading, // ✅ این خط رو اضافه کن
+          enabled:
+              _bloc.state.status != AuthStatus.loading, // ✅ این خط رو اضافه کن
           controller: controller,
           keyboardType: keyboardType,
           textInputAction: textInputAction,
@@ -663,17 +626,19 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
 
   // 🎯 دکمه لاگین با گرادیانت
   Widget _buildLoginButton() {
+    final isLoading = _bloc.state.status == AuthStatus.loading;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       height: 56,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: _isLoading
+          colors: isLoading
               ? [_primaryMid.withOpacity(0.5), _primaryLight.withOpacity(0.5)]
               : [_primaryMid, _primaryLight],
         ),
         borderRadius: BorderRadius.circular(14),
-        boxShadow: _isLoading
+        boxShadow: isLoading
             ? [] // وقتی لودینگه، سایه حذف میشه
             : [
                 BoxShadow(
@@ -686,10 +651,10 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _isLoading ? null : _login, // ✅ غیرفعال کردن کلیک
+          onTap: isLoading ? null : _login, // ✅ غیرفعال کردن کلیک
           borderRadius: BorderRadius.circular(14),
           child: Center(
-            child: _isLoading
+            child: isLoading
                 ? const SizedBox(
                     height: 24,
                     width: 24,

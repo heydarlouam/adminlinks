@@ -1,6 +1,7 @@
 import 'package:adminlinks/pages/certificates/bloc/certificate_bloc.dart';
 import 'package:adminlinks/pages/certificates/CertificatesScreen.dart';
 import 'package:adminlinks/pages/auth/auth_login.dart';
+import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 import 'package:adminlinks/pages/banners/banner.dart';
 import 'package:adminlinks/pages/banners/bloc/banners_bloc.dart';
 import 'package:adminlinks/pages/global/bloc/profile_bloc.dart';
@@ -756,7 +757,12 @@ class _MainScreenState extends State<MainScreen> {
                 if (!mounted) return;
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(builder: (context) => const AuthScreen()),
+                  MaterialPageRoute(
+                    builder: (context) => BlocProvider<AuthBloc>(
+                      create: (_) => AuthBloc(),
+                      child: const AuthScreen(),
+                    ),
+                  ),
                 );
               },
               borderRadius: BorderRadius.circular(12),

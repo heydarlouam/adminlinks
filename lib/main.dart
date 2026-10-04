@@ -1,5 +1,5 @@
 import 'package:adminlinks/pages/auth/auth_login.dart';
-
+import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 import 'package:adminlinks/pages/global/drawer_menu.dart';
 
 import 'package:adminlinks/data/datasources/local/prefs_holder.dart';
@@ -10,6 +10,7 @@ import 'package:adminlinks/injection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -55,7 +56,10 @@ class MyApp extends StatelessWidget {
       },
       home: getIt<UserLocalStorage>().isLoggedIn
           ? const MainScreen()
-          : const AuthScreen(),
+          : BlocProvider<AuthBloc>(
+              create: (_) => AuthBloc(),
+              child: const AuthScreen(),
+            ),
     );
   }
 }
