@@ -2,6 +2,8 @@ import 'package:adminlinks/pages/auth/page/auth_login.dart';
 import 'package:adminlinks/pages/auth/bloc/auth_bloc.dart';
 
 import 'package:adminlinks/pages/global/expired_account_guard.dart';
+import 'package:adminlinks/data/datasources/local/expiry_local_storage.dart';
+import 'package:adminlinks/injection.dart';
 import 'package:adminlinks/pages/profile/bloc/profile_section_bloc.dart';
 
 import 'package:adminlinks/pages/global/uplouad_appwrite.dart';
@@ -251,6 +253,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // 🎨 لوگو + اطلاعات کاربر
   // ============================================================
   Widget _buildHeaderSection() {
+    final isExpired = ExpiredAccountGuard.isExpired;
+
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -308,6 +312,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     fit: BoxFit.cover,
                     placeHolderIcon: Typicons.camera,
                     uploadFolder: 'profile_images',
+                    // 🚫 اگر حساب منقضی شده باشد، آپلود/حذف لوگو مسدود می‌شود
+                    isExpired: ExpiredAccountGuard.isExpired,
                   ),
                 ),
               ),
@@ -339,7 +345,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             textAlign: TextAlign.center,
           ),
-
           // برند
           if (_userBrandName.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -354,6 +359,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
 
           const SizedBox(height: 12),
+
+          // 🚫 بنرِ «اعتبار حساب به پایان رسیده»
+          if (isExpired) _buildExpiredBanner(),
 
           // لینک پروفایل
           if (_userPathUrl.isNotEmpty)
@@ -396,6 +404,89 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🚫 بنرِ اعتبارِ تمام‌شده (داخل هدر)
+  // ============================================================
+  Widget _buildExpiredBanner() {
+    final daysOverdue = ExpiredAccountGuard.daysOverdue;
+    final expiryStorage = getIt<ExpiryLocalStorage>();
+
+    String overdueText;
+    if (daysOverdue <= 0) {
+      overdueText = 'امروز اعتبار حساب شما به پایان می‌رسد.';
+    } else if (daysOverdue == 1) {
+      overdueText = '۱ روز از پایان اعتبار حساب شما می‌گذرد.';
+    } else if (daysOverdue < 30) {
+      overdueText = '$daysOverdue روز از پایان اعتبار حساب شما می‌گذرد.';
+    } else {
+      final months = (daysOverdue / 30).floor();
+      overdueText = '$months ماه از پایان اعتبار حساب شما می‌گذرد.';
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.red.shade300, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Typicons.lock, color: Colors.red.shade700, size: 16),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'اعتبار حساب به پایان رسیده است',
+                  style: TextStyle(
+                    color: Colors.red.shade700,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            overdueText,
+            style: TextStyle(color: Colors.red.shade800, fontSize: 11),
+          ),
+          if (expiryStorage.expireDate.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'تاریخ پایان اعتبار: ${expiryStorage.expireDateFormatted}',
+              style: TextStyle(color: Colors.red.shade600, fontSize: 10),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () =>
+                  ExpiredAccountGuard.showExpiredAccountDialog(context),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.red.shade700,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Typicons.info, size: 14),
+              label: const Text(
+                'مشاهده جزئیات و فعال‌سازی',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
         ],
       ),
     );

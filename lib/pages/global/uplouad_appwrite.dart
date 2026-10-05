@@ -5,6 +5,7 @@ import 'dart:html' as html;
 
 import 'package:adminlinks/data/repositories/storage_repository.dart';
 import 'package:adminlinks/injection.dart';
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,10 @@ class ImagePickerWithUploadAppwrite extends StatefulWidget {
   final IconData? placeHolderIcon;
   final String? uploadFolder;
 
+  /// 🚫 اگر حساب منقضی شده باشد، انتخاب/آپلود/حذف تصویر مسدود می‌شود
+  /// و به‌جای آن دیالوگِ «اعتبار حساب به پایان رسیده» نمایش داده می‌شود.
+  final bool isExpired;
+
   const ImagePickerWithUploadAppwrite({
     super.key,
     this.initialImageUrl,
@@ -31,6 +36,7 @@ class ImagePickerWithUploadAppwrite extends StatefulWidget {
     this.fit,
     this.placeHolderIcon,
     this.uploadFolder = 'profile_images',
+    this.isExpired = false,
   });
 
   @override
@@ -54,6 +60,13 @@ class _ImagePickerWithUploadAppwriteState
   // انتخاب و آپلود عکس به Supabase Storage
   // ============================================================
   Future<void> _pickAndUploadImage() async {
+    // 🚫 حساب منقضی: اجازهٔ آپلود تصویر جدید را نده
+    if (widget.isExpired) {
+      if (!mounted) return;
+      ExpiredAccountGuard.blockIfExpired(context);
+      return;
+    }
+
     try {
       final input = html.FileUploadInputElement()
         ..accept = 'image/jpeg,image/png,image/webp,image/svg+xml';
@@ -146,6 +159,13 @@ class _ImagePickerWithUploadAppwriteState
   // ============================================================
   Future<void> _deleteCurrentImage() async {
     if (_currentImageUrl == null || _currentImageUrl!.isEmpty) return;
+
+    // 🚫 حساب منقضی: اجازهٔ حذف تصویر را نده
+    if (widget.isExpired) {
+      if (!mounted) return;
+      ExpiredAccountGuard.blockIfExpired(context);
+      return;
+    }
 
     final confirm = await showDialog<bool>(
       context: context,
