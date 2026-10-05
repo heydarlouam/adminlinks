@@ -87,3 +87,73 @@ final class DashboardCompressFailed extends DashboardEvent {
 final class DashboardCompressCleared extends DashboardEvent {
   const DashboardCompressCleared();
 }
+
+// ============================================================
+// 📦 رویدادهای حالت دسته‌ای (Batch) — خروجی ZIP
+// ============================================================
+
+/// شروع کم‌کردن حجم چند عکس به‌صورت دسته‌ای.
+final class DashboardCompressBatchStarted extends DashboardEvent {
+  const DashboardCompressBatchStarted();
+}
+
+/// پیشرفت کلی حالت دسته‌ای (0..100).
+final class DashboardCompressBatchProgressed extends DashboardEvent {
+  const DashboardCompressBatchProgressed(this.percent, this.stage);
+
+  final int percent;
+  final String stage;
+
+  @override
+  List<Object?> get props => [percent, stage];
+}
+
+/// پیشرفت یک فایلِ خاص در حالت دسته‌ای.
+final class DashboardCompressBatchFileProgressed extends DashboardEvent {
+  const DashboardCompressBatchFileProgressed(
+    this.index,
+    this.total,
+    this.fileName,
+    this.percent,
+  );
+
+  /// شمارهٔ فایل (از ۱).
+  final int index;
+
+  /// تعداد کل فایل‌ها.
+  final int total;
+
+  /// نام فایل در حال پردازش.
+  final String fileName;
+
+  /// درصد پیشرفتِ همین فایل (0..100).
+  final int percent;
+
+  @override
+  List<Object?> get props => [index, total, fileName, percent];
+}
+
+/// پایان موفق حالت دسته‌ای — خروجی ZIP آماده است.
+final class DashboardCompressBatchCompleted extends DashboardEvent {
+  const DashboardCompressBatchCompleted(this.result);
+
+  final BatchCompressResult result;
+
+  @override
+  List<Object?> get props => [result];
+}
+
+/// شکست در حالت دسته‌ای.
+final class DashboardCompressBatchFailed extends DashboardEvent {
+  const DashboardCompressBatchFailed(this.errorMessage);
+
+  final String errorMessage;
+
+  @override
+  List<Object?> get props => [errorMessage];
+}
+
+/// پاک کردن نتیجهٔ حالت دسته‌ای.
+final class DashboardCompressBatchCleared extends DashboardEvent {
+  const DashboardCompressBatchCleared();
+}

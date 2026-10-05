@@ -6,10 +6,10 @@ import 'dart:html' as html;
 import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
 import 'package:adminlinks/injection.dart';
 
+import 'package:adminlinks/utils/heic_auto_converter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:heic_to_png_jpg/heic_to_png_jpg.dart';
 
 import 'package:fluttericon/typicons_icons.dart';
 
@@ -90,60 +90,11 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
   }
 
   // ============================================================
-  // تشخیص فایل HEIC
+  // 🍏 تبدیل HEIC به JPG — به `HeicAutoConverter` منتقل شد
   // ============================================================
-  bool _isHeicFile(String fileName, String mimeType, Uint8List bytes) {
-    // ۱. بررسی پسوند فایل
-    final extension = fileName.split('.').last.toLowerCase();
-    if (extension == 'heic' || extension == 'heif') {
-      print('🔍 Detected HEIC by file extension: .$extension');
-      return true;
-    }
-
-    // ۲. بررسی MIME type
-    if (mimeType.toLowerCase() == 'image/heic' ||
-        mimeType.toLowerCase() == 'image/heif') {
-      print('🔍 Detected HEIC by MIME type: $mimeType');
-      return true;
-    }
-
-    // ۳. بررسی magic bytes با HeicConverter.isHeic (بهترین روش)
-    try {
-      if (HeicConverter.isHeic(bytes)) {
-        print('🔍 Detected HEIC by magic bytes (HeicConverter)');
-        return true;
-      }
-    } catch (e) {
-      // اگر خطایی رخ داد، نادیده بگیر
-      print('⚠️ HeicConverter.isHeic check failed: $e');
-    }
-
-    return false;
-  }
-
-  // ============================================================
-  // تبدیل HEIC به JPG با heic_to_png_jpg
-  // ============================================================
-  Future<Uint8List> _convertHeicToJpg(Uint8List heicBytes) async {
-    print('🔄 _convertHeicToJpg: Starting HEIC to JPG conversion...');
-
-    try {
-      // تبدیل HEIC به JPG با کیفیت ۹۰
-      final jpgBytes = await HeicConverter.convertToJPG(
-        heicData: heicBytes,
-        quality: 100,
-      );
-
-      print('✅ HEIC converted successfully!');
-      print('   📊 Original size: ${heicBytes.length} bytes');
-      print('   📊 New size: ${jpgBytes.length} bytes');
-
-      return jpgBytes;
-    } catch (e) {
-      print('❌ HEIC conversion failed: $e');
-      throw Exception('تبدیل HEIC به JPG ناموفق بود: $e');
-    }
-  }
+  // کدهای تشخیص و تبدیل HEIC که قبلاً در این فایل بودند، اکنون در
+  // `lib/utils/heic_auto_converter.dart` قرار دارند تا در همه‌جا قابل
+  // استفاده باشند (آپلودرها، کم‌کنندهٔ حجم و ...).
 
   // ============================================================
   // انتخاب و آپلود عکس - با dart:html + تبدیل HEIC
@@ -195,44 +146,23 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
       print('   🏷️ Mime type: $mimeType');
 
       // ============================================================
-      // 🆕 تبدیل HEIC به JPG اگر نیاز باشد
+      // 🆕 تبدیل HEIC به JPG اگر نیاز باشد (با HeicAutoConverter)
       // ============================================================
-      if (_isHeicFile(fileName, mimeType, bytes)) {
-        print('🔄 STEP 1.5: Converting HEIC to JPG using heic_to_png_jpg...');
+      final prepared = await HeicAutoConverter.prepare(
+        bytes,
+        fileName: fileName,
+        mimeType: mimeType,
+      );
 
-        try {
-          // تبدیل HEIC به JPG
-          bytes = await _convertHeicToJpg(bytes);
+      if (prepared.wasConverted) {
+        print('🔄 STEP 1.5: HEIC converted to JPG');
+        bytes = prepared.bytes;
+        fileName = prepared.fileName;
+        mimeType = prepared.mimeType;
 
-          // تغییر نام فایل و MIME type
-          fileName = fileName.replaceAll(
-            RegExp(r'\.heic$', caseSensitive: false),
-            '.jpg',
-          );
-          fileName = fileName.replaceAll(
-            RegExp(r'\.heif$', caseSensitive: false),
-            '.jpg',
-          );
-          mimeType = 'image/jpeg';
-
-          print('✅ File converted successfully!');
-          print('   📄 New file name: $fileName');
-          print('   🏷️ New mime type: $mimeType');
-        } catch (e) {
-          print('❌ HEIC conversion failed: $e');
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '❌ ${e.toString().replaceFirst('Exception: ', '')}',
-                ),
-                backgroundColor: Colors.red,
-                duration: const Duration(seconds: 4),
-              ),
-            );
-          }
-          return;
-        }
+        print('✅ File converted successfully!');
+        print('   📄 New file name: $fileName');
+        print('   🏷️ New mime type: $mimeType');
       } else {
         print('✅ File is not HEIC, skipping conversion');
       }

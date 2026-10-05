@@ -22,6 +22,12 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<DashboardCompressCompleted>(_onCompressCompleted);
     on<DashboardCompressFailed>(_onCompressFailed);
     on<DashboardCompressCleared>(_onCompressCleared);
+    on<DashboardCompressBatchStarted>(_onCompressBatchStarted);
+    on<DashboardCompressBatchProgressed>(_onCompressBatchProgressed);
+    on<DashboardCompressBatchFileProgressed>(_onCompressBatchFileProgressed);
+    on<DashboardCompressBatchCompleted>(_onCompressBatchCompleted);
+    on<DashboardCompressBatchFailed>(_onCompressBatchFailed);
+    on<DashboardCompressBatchCleared>(_onCompressBatchCleared);
   }
 
   final _userRepository = getIt<UserRepository>();
@@ -165,6 +171,102 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         compressPercent: 0,
         compressStage: '',
         compressErrorMessage: null,
+        message: null,
+      ),
+    );
+  }
+
+  // ============================================================
+  // 📦 حالت دسته‌ای (Batch) — خروجی ZIP
+  // ============================================================
+
+  void _onCompressBatchStarted(
+    DashboardCompressBatchStarted event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        batchStatus: CompressStatus.processing,
+        batchPercent: 0,
+        batchStage: 'در حال آماده‌سازی...',
+        batchCurrentIndex: 0,
+        batchTotal: 0,
+        batchCurrentFileName: '',
+        batchFilePercent: 0,
+        batchErrorMessage: null,
+        batchResult: null,
+        message: null,
+      ),
+    );
+  }
+
+  void _onCompressBatchProgressed(
+    DashboardCompressBatchProgressed event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(state.copyWith(batchPercent: event.percent, batchStage: event.stage));
+  }
+
+  void _onCompressBatchFileProgressed(
+    DashboardCompressBatchFileProgressed event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        batchCurrentIndex: event.index,
+        batchTotal: event.total,
+        batchCurrentFileName: event.fileName,
+        batchFilePercent: event.percent,
+      ),
+    );
+  }
+
+  void _onCompressBatchCompleted(
+    DashboardCompressBatchCompleted event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        batchStatus: CompressStatus.success,
+        batchPercent: 100,
+        batchStage: 'تکمیل شد',
+        batchFilePercent: 100,
+        batchErrorMessage: null,
+        batchResult: event.result,
+        message: null,
+      ),
+    );
+  }
+
+  void _onCompressBatchFailed(
+    DashboardCompressBatchFailed event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        batchStatus: CompressStatus.failure,
+        batchStage: '',
+        batchErrorMessage: event.errorMessage,
+        message: event.errorMessage,
+      ),
+    );
+  }
+
+  void _onCompressBatchCleared(
+    DashboardCompressBatchCleared event,
+    Emitter<DashboardState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        batchStatus: CompressStatus.initial,
+        batchPercent: 0,
+        batchStage: '',
+        batchCurrentIndex: 0,
+        batchTotal: 0,
+        batchCurrentFileName: '',
+        batchFilePercent: 0,
+        batchErrorMessage: null,
+        batchResult: null,
         message: null,
       ),
     );

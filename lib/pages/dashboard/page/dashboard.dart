@@ -55,6 +55,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   CompressedImageResult? _compressResult;
 
+  // ============================================================
+  // 📦 متغیرهای حالت دسته‌ای (Batch) — خروجی ZIP
+  // ============================================================
+  /// فایل‌های انتخاب‌شده برای حالت دسته‌ای.
+  List<html.File> _batchFiles = [];
+
+  /// پیش‌نمایش فایل‌های انتخاب‌شده (data URL).
+  List<String> _batchPreviewUrls = [];
+
   late final DashboardBloc _bloc;
 
   @override
@@ -348,6 +357,107 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _compressResult = null;
     });
     _bloc.add(const DashboardCompressCleared());
+  }
+
+  // ============================================================
+  // 📦 حالت دسته‌ای (Batch) — خروجی ZIP
+  // ============================================================
+
+  /// انتخاب چند عکس برای فشرده‌سازی دسته‌ای
+  Future<void> _pickImagesForBatch() async {
+    if (!_compressorReady) {
+      _showInfoSnackbar(
+        '⏳ لطفاً صبر کنید... بارگذاری ابزار کم‌کردن حجم هنوز کامل نشده است',
+        Colors.orange,
+      );
+      return;
+    }
+
+    try {
+      final input = html.FileUploadInputElement()
+        ..accept = 'image/*'
+        ..multiple = true;
+      input.click();
+      await input.onChange.first;
+
+      final files = input.files;
+      if (files == null || files.isEmpty) return;
+
+      _batchFiles = files.toList();
+
+      // ساخت پیش‌نمایش برای هر فایل
+      final previews = <String>[];
+      for (final file in _batchFiles) {
+        try {
+          final reader = html.FileReader();
+          reader.readAsDataUrl(file);
+          await reader.onLoad.first;
+          previews.add(reader.result as String);
+        } catch (_) {
+          previews.add('');
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _batchPreviewUrls = previews;
+      });
+      _bloc.add(const DashboardCompressBatchCleared());
+      _showInfoSnackbar(
+        '✅ ${_batchFiles.length} عکس انتخاب شد — روی «شروع» بزنید',
+        Colors.green,
+      );
+    } catch (e) {
+      _showInfoSnackbar('❌ خطا در انتخاب عکس‌ها: $e', Colors.red);
+    }
+  }
+
+  /// اجرای فشرده‌سازی دسته‌ای و ساخت ZIP
+  Future<void> _runBatchCompress() async {
+    if (_batchFiles.isEmpty) return;
+
+    _bloc.add(const DashboardCompressBatchStarted());
+
+    try {
+      final result = await ImageCompressorBridge.compressBatch(
+        files: _batchFiles,
+        maxWidth: _compressMaxWidth,
+        maxHeight: _compressMaxHeight,
+        quality: _compressQuality,
+        format: _compressFormat,
+        onProgress: (percent, stage) {
+          _bloc.add(DashboardCompressBatchProgressed(percent, stage));
+        },
+        onFileProgress: (index, total, fileName, filePercent) {
+          _bloc.add(
+            DashboardCompressBatchFileProgressed(
+              index,
+              total,
+              fileName,
+              filePercent,
+            ),
+          );
+        },
+      );
+
+      if (!mounted) return;
+      _bloc.add(DashboardCompressBatchCompleted(result));
+      _showInfoSnackbar(
+        '✅ ${result.successCount} عکس فشرده شد — ZIP آماده است',
+        Colors.green,
+      );
+    } catch (e) {
+      _bloc.add(DashboardCompressBatchFailed('خطا: $e'));
+      _showInfoSnackbar('❌ خطا در فشرده‌سازی دسته‌ای: $e', Colors.red);
+    }
+  }
+
+  void _clearBatch() {
+    setState(() {
+      _batchFiles = [];
+      _batchPreviewUrls = [];
+    });
+    _bloc.add(const DashboardCompressBatchCleared());
   }
 
   // ============================================================
@@ -1547,6 +1657,390 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  // ============================================================
+  // 📦 بخش حالت دسته‌ای (Batch) — خروجی ZIP
+  // ============================================================
+  Widget _buildBatchCompressorSection(DashboardState state) {
+    final isProcessing = state.batchStatus == CompressStatus.processing;
+    final hasFiles = _batchFiles.isNotEmpty;
+    final result = state.batchResult;
+    final hasError =
+        state.batchStatus == CompressStatus.failure &&
+        state.batchErrorMessage != null;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.08),
+            blurRadius: 15,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // --- هدر ---
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6A1B9A), Color(0xFF8E24AA)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Typicons.box, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'کم‌کردن حجم گروهی عکس‌ها',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A237E),
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'چند عکس را انتخاب کنید، همه فشرده و در یک ZIP دریافت کنید',
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasFiles)
+                IconButton(
+                  icon: const Icon(
+                    Typicons.cancel_circled,
+                    color: Colors.red,
+                    size: 22,
+                  ),
+                  onPressed: isProcessing ? null : _clearBatch,
+                  tooltip: 'حذف همه',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // --- انتخاب عکس‌ها ---
+          GestureDetector(
+            onTap: isProcessing ? null : _pickImagesForBatch,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              width: double.infinity,
+              height: hasFiles ? 160 : 110,
+              decoration: BoxDecoration(
+                gradient: hasFiles
+                    ? null
+                    : const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFF3E5F5), Color(0xFFE1BEE7)],
+                      ),
+                color: hasFiles ? Colors.grey.shade100 : null,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: hasFiles
+                      ? const Color(0xFF6A1B9A)
+                      : const Color(0xFF6A1B9A).withOpacity(0.3),
+                  width: hasFiles ? 2 : 1.5,
+                ),
+              ),
+              child: hasFiles
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.all(8),
+                            itemCount: _batchPreviewUrls.length,
+                            itemBuilder: (context, index) {
+                              final url = _batchPreviewUrls[index];
+                              return Container(
+                                margin: const EdgeInsets.only(left: 8),
+                                width: 110,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: Colors.grey.shade300,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: url.isEmpty
+                                      ? const Icon(Icons.broken_image)
+                                      : Image.network(
+                                          url,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(Icons.broken_image),
+                                        ),
+                                ),
+                              );
+                            },
+                          ),
+                          Positioned(
+                            bottom: 8,
+                            right: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF6A1B9A),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Typicons.plus_outline,
+                                    color: Colors.white,
+                                    size: 12,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'افزودن/تغییر (${_batchFiles.length} عکس)',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.7),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Typicons.box,
+                              size: 28,
+                              color: Color(0xFF6A1B9A),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'برای انتخاب چند عکس کلیک کنید',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF6A1B9A),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+
+          // --- دکمه شروع ---
+          if (hasFiles && !isProcessing && result == null) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _runBatchCompress,
+                icon: const Icon(Typicons.upload),
+                label: Text('شروع کم‌کردن حجم ${_batchFiles.length} عکس'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6A1B9A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+
+          // --- Progress Bar کلی + فایل فعلی ---
+          if (isProcessing) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: state.batchPercent / 100,
+                minHeight: 10,
+                backgroundColor: const Color(0xFF6A1B9A).withOpacity(0.15),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  Color(0xFF6A1B9A),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    state.batchStage,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  '${state.batchPercent}%',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF6A1B9A),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // نوار فایل فعلی
+            if (state.batchTotal > 0) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: state.batchFilePercent / 100,
+                  minHeight: 6,
+                  backgroundColor: const Color(0xFF6A1B9A).withOpacity(0.1),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFFAB47BC),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'فایل ${state.batchCurrentIndex} از ${state.batchTotal}: '
+                '${state.batchCurrentFileName}',
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
+
+          // --- خطا ---
+          if (hasError) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(Typicons.warning, color: Colors.red.shade700, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      state.batchErrorMessage!,
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          // --- نتیجه ZIP ---
+          if (result != null &&
+              state.batchStatus == CompressStatus.success) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF6A1B9A).withOpacity(0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF6A1B9A).withOpacity(0.25),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle,
+                        color: Color(0xFF6A1B9A),
+                        size: 18,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'نتیجه نهایی',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Color(0xFF6A1B9A),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _buildResultRow(
+                    '🖼️ تعداد عکس‌ها',
+                    '${result.successCount} عکس',
+                  ),
+                  if (!result.allSucceeded)
+                    _buildResultRow(
+                      '⚠️ ناموفق',
+                      '${result.failedFiles.length} فایل',
+                      highlight: Colors.orange,
+                    ),
+                  _buildResultRow('📦 فایل خروجی', result.zipFileName),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: result.downloadZip,
+                      icon: const Icon(Typicons.download_outline),
+                      label: const Text('دانلود ZIP'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF6A1B9A),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   /// یک سطر از جدول نتایج فشرده‌سازی
   Widget _buildResultRow(String label, String value, {Color? highlight}) {
     return Padding(
@@ -1662,7 +2156,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           previous.compressStatus != current.compressStatus ||
           previous.compressPercent != current.compressPercent ||
           previous.compressStage != current.compressStage ||
-          previous.compressErrorMessage != current.compressErrorMessage,
+          previous.compressErrorMessage != current.compressErrorMessage ||
+          previous.batchStatus != current.batchStatus ||
+          previous.batchPercent != current.batchPercent ||
+          previous.batchStage != current.batchStage ||
+          previous.batchCurrentIndex != current.batchCurrentIndex ||
+          previous.batchTotal != current.batchTotal ||
+          previous.batchCurrentFileName != current.batchCurrentFileName ||
+          previous.batchFilePercent != current.batchFilePercent ||
+          previous.batchErrorMessage != current.batchErrorMessage ||
+          previous.batchResult != current.batchResult,
       builder: (context, state) {
         return Scaffold(
           backgroundColor: const Color(0xFFF5F7FB),
@@ -1696,6 +2199,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _buildQRCodeSection(state),
                       const SizedBox(height: 12),
                       _buildCompressorSection(state),
+                      const SizedBox(height: 12),
+                      _buildBatchCompressorSection(state),
                       const SizedBox(height: 20),
                     ],
                   ),

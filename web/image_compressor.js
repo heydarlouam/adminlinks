@@ -168,4 +168,145 @@ window.downloadBlob = function (blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+// ============================================================
+// 📦 ZIP Builder (بدون کتابخانهٔ خارجی — ساختار استاندارد ZIP)
+// ============================================================
+// یک ZIP با فشرده‌سازی STORE (بدون فشرده‌سازی) می‌سازد. چون خودِ
+// عکس‌های خروجی از قبل فشرده‌اند، این روش هم سریع است و هم تفاوتی
+// در حجم نهایی ایجاد نمی‌کند. CRC32 برای هر فایل محاسبه می‌شود تا
+// فایل خروجی توسط همهٔ ابزارها معتبر شناخته شود.
+
+(function () {
+  // جدول CRC32
+  const crcTable = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  // تبدیل رشته به UTF-8 bytes
+  function strToBytes(str) {
+    return new TextEncoder().encode(str);
+  }
+
+  // نوشتن uint32 little-endian
+  function u32(bytes, offset, value) {
+    bytes[offset] = value & 0xff;
+    bytes[offset + 1] = (value >>> 8) & 0xff;
+    bytes[offset + 2] = (value >>> 16) & 0xff;
+    bytes[offset + 3] = (value >>> 24) & 0xff;
+  }
+
+  // نوشتن uint16 little-endian
+  function u16(bytes, offset, value) {
+    bytes[offset] = value & 0xff;
+    bytes[offset + 1] = (value >>> 8) & 0xff;
+  }
+
+  /**
+   * ساخت ZIP از لیستی از فایل‌ها.
+   *
+   * @param {Array<{name: string, data: Uint8Array|ArrayBuffer|string}>} files
+   *        data می‌تواند بایت‌های خام یا یک data URL (base64) باشد.
+   * @returns {Blob} فایل ZIP
+   */
+  window.buildZip = function (files) {
+    const chunks = [];
+    const centralDirectory = [];
+    let offset = 0;
+
+    for (const file of files) {
+      const nameBytes = strToBytes(file.name);
+      let data = file.data;
+      // پشتیبانی از data URL (base64)
+      if (typeof data === "string" && data.startsWith("data:")) {
+        const base64 = data.split(",")[1] || "";
+        const binary = atob(base64);
+        const tmp = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          tmp[i] = binary.charCodeAt(i);
+        }
+        data = tmp;
+      }
+      if (!(data instanceof Uint8Array)) {
+        data = new Uint8Array(data);
+      }
+      const crc = crc32(data);
+      const size = data.length;
+
+      // ---------- Local File Header (30 bytes + name) ----------
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      u32(localHeader, 0, 0x04034b50); // signature
+      u16(localHeader, 4, 20); // version needed
+      u16(localHeader, 6, 0); // flags
+      u16(localHeader, 8, 0); // method: STORE
+      u16(localHeader, 10, 0); // time
+      u16(localHeader, 12, 0); // date
+      u32(localHeader, 14, crc); // crc32
+      u32(localHeader, 18, size); // compressed size
+      u32(localHeader, 22, size); // uncompressed size
+      u16(localHeader, 26, nameBytes.length); // name length
+      u16(localHeader, 28, 0); // extra length
+      localHeader.set(nameBytes, 30);
+
+      chunks.push(localHeader, data);
+
+      // ---------- Central Directory Header ----------
+      const centralHeader = new Uint8Array(46 + nameBytes.length);
+      u32(centralHeader, 0, 0x02014b50); // signature
+      u16(centralHeader, 4, 20); // version made by
+      u16(centralHeader, 6, 20); // version needed
+      u16(centralHeader, 8, 0); // flags
+      u16(centralHeader, 10, 0); // method: STORE
+      u16(centralHeader, 12, 0); // time
+      u16(centralHeader, 14, 0); // date
+      u32(centralHeader, 16, crc); // crc32
+      u32(centralHeader, 20, size); // compressed size
+      u32(centralHeader, 24, size); // uncompressed size
+      u16(centralHeader, 28, nameBytes.length); // name length
+      u16(centralHeader, 30, 0); // extra length
+      u16(centralHeader, 32, 0); // comment length
+      u16(centralHeader, 34, 0); // disk number
+      u16(centralHeader, 36, 0); // internal attrs
+      u32(centralHeader, 38, 0); // external attrs
+      u32(centralHeader, 42, offset); // offset of local header
+      centralHeader.set(nameBytes, 46);
+
+      centralDirectory.push(centralHeader);
+      offset += localHeader.length + data.length;
+    }
+
+    // ---------- End Of Central Directory ----------
+    const eocd = new Uint8Array(22);
+    u32(eocd, 0, 0x06054b50); // signature
+    u16(eocd, 4, 0); // disk number
+    u16(eocd, 6, 0); // disk with CD
+    u16(eocd, 8, files.length); // entries on this disk
+    u16(eocd, 10, files.length); // total entries
+    u32(eocd, 12, centralDirectory.reduce((s, c) => s + c.length, 0)); // CD size
+    u32(eocd, 16, offset); // CD offset
+    u16(eocd, 20, 0); // comment length
+
+    return new Blob([...chunks, ...centralDirectory, eocd], {
+      type: "application/zip",
+    });
+  };
+
+  console.log("📦 ZIP Builder loaded");
+})();
+
 console.log("✅ Image Compressor loaded");
