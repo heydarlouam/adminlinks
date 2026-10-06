@@ -12,13 +12,10 @@ final class DashboardState extends Equatable {
     this.compressPercent = 0,
     this.compressStage = '',
     this.compressErrorMessage,
+    this.compressResult,
     this.batchStatus = CompressStatus.initial,
     this.batchPercent = 0,
     this.batchStage = '',
-    this.batchCurrentIndex = 0,
-    this.batchTotal = 0,
-    this.batchCurrentFileName = '',
-    this.batchFilePercent = 0,
     this.batchErrorMessage,
     this.batchResult,
   });
@@ -50,6 +47,9 @@ final class DashboardState extends Equatable {
   /// پیام خطای کم‌کردن حجم.
   final String? compressErrorMessage;
 
+  /// نتیجهٔ نهایی کم‌کردن حجم تکی.
+  final CompressedImageResult? compressResult;
+
   // ============================================================
   // 📦 حالت دسته‌ای (Batch) — خروجی ZIP
   // ============================================================
@@ -62,18 +62,6 @@ final class DashboardState extends Equatable {
 
   /// متن مرحله‌ی فعلی حالت دسته‌ای.
   final String batchStage;
-
-  /// شمارهٔ فایلی که اکنون در حال پردازش است (از ۱).
-  final int batchCurrentIndex;
-
-  /// تعداد کل فایل‌های حالت دسته‌ای.
-  final int batchTotal;
-
-  /// نام فایلی که اکنون در حال پردازش است.
-  final String batchCurrentFileName;
-
-  /// درصد پیشرفتِ فایلِ فعلی (0..100).
-  final int batchFilePercent;
 
   /// پیام خطای حالت دسته‌ای.
   final String? batchErrorMessage;
@@ -91,13 +79,10 @@ final class DashboardState extends Equatable {
     int? compressPercent,
     String? compressStage,
     String? compressErrorMessage,
+    CompressedImageResult? compressResult,
     CompressStatus? batchStatus,
     int? batchPercent,
     String? batchStage,
-    int? batchCurrentIndex,
-    int? batchTotal,
-    String? batchCurrentFileName,
-    int? batchFilePercent,
     String? batchErrorMessage,
     BatchCompressResult? batchResult,
   }) {
@@ -113,13 +98,10 @@ final class DashboardState extends Equatable {
       compressStage: compressStage ?? this.compressStage,
       // ⚠️ عمداً ?? this.x ندارد: null یعنی «پاک کن»
       compressErrorMessage: compressErrorMessage,
+      compressResult: compressResult ?? this.compressResult,
       batchStatus: batchStatus ?? this.batchStatus,
       batchPercent: batchPercent ?? this.batchPercent,
       batchStage: batchStage ?? this.batchStage,
-      batchCurrentIndex: batchCurrentIndex ?? this.batchCurrentIndex,
-      batchTotal: batchTotal ?? this.batchTotal,
-      batchCurrentFileName: batchCurrentFileName ?? this.batchCurrentFileName,
-      batchFilePercent: batchFilePercent ?? this.batchFilePercent,
       // ⚠️ عمداً ?? this.x ندارد: null یعنی «پاک کن»
       batchErrorMessage: batchErrorMessage,
       batchResult: batchResult ?? this.batchResult,
@@ -137,13 +119,10 @@ final class DashboardState extends Equatable {
     compressPercent,
     compressStage,
     compressErrorMessage,
+    compressResult,
     batchStatus,
     batchPercent,
     batchStage,
-    batchCurrentIndex,
-    batchTotal,
-    batchCurrentFileName,
-    batchFilePercent,
     batchErrorMessage,
     batchResult,
   ];

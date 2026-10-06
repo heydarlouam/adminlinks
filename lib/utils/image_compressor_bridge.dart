@@ -191,32 +191,32 @@ class ImageCompressorBridge {
 
   /// کم‌کردن حجم چند عکس به‌صورت یکی‌یکی و بسته‌بندی همه در یک ZIP.
   ///
+  /// هر فایل تنظیمات خودش را دارد (فرمت/کیفیت/ابعاد) که از [entries]
+  /// خوانده می‌شود. [onFileChanged] هر بار که وضعیت یک فایل تغییر می‌کند
+  /// (پیشرفت، تکمیل یا خطا) با شمارهٔ فایل صدا زده می‌شود.
   /// [onProgress] با (درصد کلی، متن مرحله) صدا زده می‌شود.
-  /// [onFileProgress] برای هر فایل با (شمارهٔ فایل از ۱، تعداد کل،
-  /// نام فایل، درصدِ همان فایل) صدا زده می‌شود.
   static Future<BatchCompressResult> compressBatch({
-    required List<html.File> files,
-    int maxWidth = 1280,
-    int maxHeight = 1280,
-    double quality = 0.8,
-    String format = 'image/jpeg',
+    required List<BatchFileEntry> entries,
     void Function(int percent, String stage)? onProgress,
-    void Function(int index, int total, String fileName, int filePercent)?
-    onFileProgress,
+    void Function(int index)? onFileChanged,
   }) async {
-    if (files.isEmpty) {
+    if (entries.isEmpty) {
       throw ArgumentError('لیست فایل‌ها خالی است');
     }
 
     final results = <CompressedImageResult>[];
     final failedFiles = <String>[];
-    final total = files.length;
+    final total = entries.length;
 
     for (var i = 0; i < total; i++) {
-      final file = files[i];
+      final entry = entries[i];
       final index = i + 1;
 
-      onFileProgress?.call(index, total, file.name, 0);
+      entry
+        ..percent = 0
+        ..error = null;
+      onFileChanged?.call(i);
+
       onProgress?.call(
         ((i / total) * 100).round(),
         'در حال پردازش فایل $index از $total',
@@ -224,28 +224,33 @@ class ImageCompressorBridge {
 
       try {
         final result = await compress(
-          file: file,
-          maxWidth: maxWidth,
-          maxHeight: maxHeight,
-          quality: quality,
-          format: format,
+          file: entry.file,
+          maxWidth: entry.maxWidth,
+          maxHeight: entry.maxHeight,
+          quality: entry.quality,
+          format: entry.format,
           onProgress: (percent, stage) {
+            entry.percent = percent;
             // درصد داخلی فایل فعلی را به درصد کلی تبدیل می‌کنیم
             final overall = (((i + (percent / 100)) / total) * 100).round();
             onProgress?.call(
               overall.clamp(0, 100),
               'فایل $index از $total — $stage',
             );
-            onFileProgress?.call(index, total, file.name, percent);
+            onFileChanged?.call(i);
           },
         );
+        entry
+          ..percent = 100
+          ..result = result;
         results.add(result);
       } catch (e) {
-        print('⚠️ Failed to compress ${file.name}: $e');
-        failedFiles.add(file.name);
+        print('⚠️ Failed to compress ${entry.file.name}: $e');
+        entry.error = e.toString();
+        failedFiles.add(entry.file.name);
       }
 
-      onFileProgress?.call(index, total, file.name, 100);
+      onFileChanged?.call(i);
     }
 
     if (results.isEmpty) {
@@ -393,4 +398,62 @@ class BatchCompressResult {
   void downloadZip() {
     ImageCompressorBridge.downloadBlob(zipBlobRef, zipFileName);
   }
+}
+
+/// یک فایل در حالت دسته‌ای به‌همراه تنظیمات اختصاصیِ همان فایل.
+///
+/// هر فایل می‌تواند فرمت/کیفیت/ابعادِ خودش را داشته باشد. وضعیتِ
+/// پردازش (درصد، نتیجه، خطا) هم روی همین شیء ذخیره می‌شود تا UI
+/// بتواند زیر هر فایل، خروجیِ همان فایل را نشان دهد.
+class BatchFileEntry {
+  BatchFileEntry({
+    required this.file,
+    required this.previewUrl,
+    this.format = 'image/jpeg',
+    this.quality = 0.8,
+    this.maxWidth = 1280,
+    this.maxHeight = 1280,
+  });
+
+  /// فایل اصلی انتخاب‌شده توسط کاربر.
+  final html.File file;
+
+  /// پیش‌نمایشِ فایل اصلی (data URL).
+  final String previewUrl;
+
+  /// فرمت خروجیِ این فایل.
+  String format;
+
+  /// کیفیت خروجیِ این فایل (0.1..1.0).
+  double quality;
+
+  /// حداکثر عرض خروجیِ این فایل.
+  int maxWidth;
+
+  /// حداکثر ارتفاع خروجیِ این فایل.
+  int maxHeight;
+
+  /// درصد پیشرفت پردازشِ این فایل (0..100).
+  int percent = 0;
+
+  /// نتیجهٔ فشرده‌سازی این فایل (پس از تکمیل).
+  CompressedImageResult? result;
+
+  /// پیام خطای این فایل (در صورت شکست).
+  String? error;
+
+  /// نام فایل.
+  String get name => file.name;
+
+  /// آیا این فایل با موفقیت تمام شده است؟
+  bool get isDone => result != null;
+
+  /// آیا این فایل خطا داده است؟
+  bool get hasError => error != null;
+
+  /// آیا این فایل اکنون در حال پردازش است؟
+  bool get isProcessing => !isDone && !hasError && percent > 0;
+
+  /// حجم اصلی فایل به بایت.
+  int get originalSize => file.size;
 }

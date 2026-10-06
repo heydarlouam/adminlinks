@@ -108,29 +108,18 @@ final class DashboardCompressBatchProgressed extends DashboardEvent {
   List<Object?> get props => [percent, stage];
 }
 
-/// پیشرفت یک فایلِ خاص در حالت دسته‌ای.
-final class DashboardCompressBatchFileProgressed extends DashboardEvent {
-  const DashboardCompressBatchFileProgressed(
-    this.index,
-    this.total,
-    this.fileName,
-    this.percent,
-  );
+/// به‌روزرسانیِ وضعیت یک فایل در حالت دسته‌ای (پیشرفت/نتیجه/خطا).
+///
+/// ⚠️ از آنجا که `BatchFileEntry` قابل تغییر است و در UI نگه داشته
+/// می‌شود، این رویداد فقط یک «تکان» (nudge) برای rebuild است.
+final class DashboardCompressBatchFileChanged extends DashboardEvent {
+  const DashboardCompressBatchFileChanged(this.index);
 
-  /// شمارهٔ فایل (از ۱).
+  /// شمارهٔ فایل (از ۰).
   final int index;
 
-  /// تعداد کل فایل‌ها.
-  final int total;
-
-  /// نام فایل در حال پردازش.
-  final String fileName;
-
-  /// درصد پیشرفتِ همین فایل (0..100).
-  final int percent;
-
   @override
-  List<Object?> get props => [index, total, fileName, percent];
+  List<Object?> get props => [index];
 }
 
 /// پایان موفق حالت دسته‌ای — خروجی ZIP آماده است.

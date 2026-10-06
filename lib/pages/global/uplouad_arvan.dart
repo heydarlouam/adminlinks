@@ -6,6 +6,7 @@ import 'dart:html' as html;
 import 'package:adminlinks/data/datasources/local/arvan_local_storage.dart';
 import 'package:adminlinks/injection.dart';
 
+import 'package:adminlinks/pages/global/expired_account_guard.dart';
 import 'package:adminlinks/utils/heic_auto_converter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -102,6 +103,9 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
   Future<void> _pickAndUploadImage() async {
     print('🖱️ _pickAndUploadImage: User clicked on image picker');
     print('   📍 Current image URL: $_currentImageUrl');
+
+    // 🚫 اگر حساب منقضی شده است، اجازهٔ آپلود نده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
 
     try {
       // ============================================================
@@ -409,6 +413,9 @@ class _ImagePickerWithUploadState extends State<ImagePickerWithUpload> {
   // ============================================================
   Future<void> _deleteCurrentImage() async {
     if (_currentImageUrl == null || _currentImageUrl!.isEmpty) return;
+
+    // 🚫 اگر حساب منقضی شده است، اجازهٔ حذف نده
+    if (ExpiredAccountGuard.blockIfExpired(context)) return;
 
     final confirm = await showDialog<bool>(
       context: context,

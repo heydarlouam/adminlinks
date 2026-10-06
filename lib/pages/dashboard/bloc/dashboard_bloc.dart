@@ -24,7 +24,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<DashboardCompressCleared>(_onCompressCleared);
     on<DashboardCompressBatchStarted>(_onCompressBatchStarted);
     on<DashboardCompressBatchProgressed>(_onCompressBatchProgressed);
-    on<DashboardCompressBatchFileProgressed>(_onCompressBatchFileProgressed);
+    on<DashboardCompressBatchFileChanged>(_onCompressBatchFileChanged);
     on<DashboardCompressBatchCompleted>(_onCompressBatchCompleted);
     on<DashboardCompressBatchFailed>(_onCompressBatchFailed);
     on<DashboardCompressBatchCleared>(_onCompressBatchCleared);
@@ -142,6 +142,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         compressPercent: 100,
         compressStage: 'تکمیل شد',
         compressErrorMessage: null,
+        compressResult: event.result,
         message: null,
       ),
     );
@@ -171,6 +172,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         compressPercent: 0,
         compressStage: '',
         compressErrorMessage: null,
+        compressResult: null,
         message: null,
       ),
     );
@@ -189,10 +191,6 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         batchStatus: CompressStatus.processing,
         batchPercent: 0,
         batchStage: 'در حال آماده‌سازی...',
-        batchCurrentIndex: 0,
-        batchTotal: 0,
-        batchCurrentFileName: '',
-        batchFilePercent: 0,
         batchErrorMessage: null,
         batchResult: null,
         message: null,
@@ -207,18 +205,12 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     emit(state.copyWith(batchPercent: event.percent, batchStage: event.stage));
   }
 
-  void _onCompressBatchFileProgressed(
-    DashboardCompressBatchFileProgressed event,
+  /// فقط یک «تکان» برای rebuild UI — خودِ `BatchFileEntry` به‌روز شده است.
+  void _onCompressBatchFileChanged(
+    DashboardCompressBatchFileChanged event,
     Emitter<DashboardState> emit,
   ) {
-    emit(
-      state.copyWith(
-        batchCurrentIndex: event.index,
-        batchTotal: event.total,
-        batchCurrentFileName: event.fileName,
-        batchFilePercent: event.percent,
-      ),
-    );
+    emit(state.copyWith());
   }
 
   void _onCompressBatchCompleted(
@@ -230,7 +222,6 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         batchStatus: CompressStatus.success,
         batchPercent: 100,
         batchStage: 'تکمیل شد',
-        batchFilePercent: 100,
         batchErrorMessage: null,
         batchResult: event.result,
         message: null,
@@ -261,10 +252,6 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         batchStatus: CompressStatus.initial,
         batchPercent: 0,
         batchStage: '',
-        batchCurrentIndex: 0,
-        batchTotal: 0,
-        batchCurrentFileName: '',
-        batchFilePercent: 0,
         batchErrorMessage: null,
         batchResult: null,
         message: null,
