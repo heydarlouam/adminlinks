@@ -310,72 +310,80 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // ============================================================
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: _buildAppBar(),
-      body: BlocConsumer<CertificateBloc, CertificateState>(
-        listener: (context, state) {
-          final message = state.message;
-          if (message == null) return;
-          if (state.status == CertificateStatus.failure) {
-            _showErrorSnackbar(message);
-          } else {
-            _showSuccessSnackbar(message);
-          }
-        },
-        builder: (context, state) {
-          if (state.status == CertificateStatus.loading &&
-              state.certificates.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!state.hasArvanConfig) return _buildNoArvanState();
-          return state.certificates.isEmpty
-              ? _buildEmptyState()
-              : _buildCertificatesList();
-        },
-      ),
-      floatingActionButton: _bloc.state.hasArvanConfig
-          ? FloatingActionButton.extended(
-              onPressed: _showAddCertificateSheet,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
-              label: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF00897B), Color(0xFF004D40)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF00897B).withOpacity(0.4),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
+    return BlocBuilder<CertificateBloc, CertificateState>(
+      builder: (context, state) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          appBar: _buildAppBar(),
+          body: BlocConsumer<CertificateBloc, CertificateState>(
+            listener: (context, state) {
+              final message = state.message;
+              if (message == null) return;
+              if (state.status == CertificateStatus.failure) {
+                _showErrorSnackbar(message);
+              } else {
+                _showSuccessSnackbar(message);
+              }
+            },
+            builder: (context, state) {
+              if (state.status == CertificateStatus.loading &&
+                  state.certificates.isEmpty) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (!state.hasArvanConfig) return _buildNoArvanState();
+              return state.certificates.isEmpty
+                  ? _buildEmptyState()
+                  : _buildCertificatesList();
+            },
+          ),
+          floatingActionButton: state.hasArvanConfig
+              ? FloatingActionButton.extended(
+                  onPressed: _showAddCertificateSheet,
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  label: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Typicons.plus_outline, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'افزودن مجوز',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF00897B), Color(0xFF004D40)],
                       ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF00897B).withOpacity(0.4),
+                          blurRadius: 15,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            )
-          : null,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Typicons.plus_outline,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'افزودن مجوز',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : null,
+        );
+      },
     );
   }
 
