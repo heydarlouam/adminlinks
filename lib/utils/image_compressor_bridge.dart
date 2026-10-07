@@ -29,8 +29,6 @@ class ImageCompressorBridge {
   ///    را بخواند).
   static Future<CompressedImageResult> compress({
     required html.File file,
-    int maxWidth = 1280,
-    int maxHeight = 1280,
     double quality = 0.8,
     String format = 'image/jpeg',
     void Function(int percent, String stage)? onProgress,
@@ -51,12 +49,7 @@ class ImageCompressorBridge {
       onProgress?.call(percent.toInt(), stage);
     };
 
-    final options = js.JsObject.jsify({
-      'maxWidth': maxWidth,
-      'maxHeight': maxHeight,
-      'quality': quality,
-      'format': format,
-    });
+    final options = js.JsObject.jsify({'quality': quality, 'format': format});
 
     final jsPromise = jsFunction.callMethod('call', [
       js.context,
@@ -191,7 +184,7 @@ class ImageCompressorBridge {
 
   /// کم‌کردن حجم چند عکس به‌صورت یکی‌یکی و بسته‌بندی همه در یک ZIP.
   ///
-  /// هر فایل تنظیمات خودش را دارد (فرمت/کیفیت/ابعاد) که از [entries]
+  /// هر فایل تنظیمات خودش را دارد (فرمت/کیفیت) که از [entries]
   /// خوانده می‌شود. [onFileChanged] هر بار که وضعیت یک فایل تغییر می‌کند
   /// (پیشرفت، تکمیل یا خطا) با شمارهٔ فایل صدا زده می‌شود.
   /// [onProgress] با (درصد کلی، متن مرحله) صدا زده می‌شود.
@@ -214,7 +207,8 @@ class ImageCompressorBridge {
 
       entry
         ..percent = 0
-        ..error = null;
+        ..error = null
+        ..result = null;
       onFileChanged?.call(i);
 
       onProgress?.call(
@@ -225,8 +219,6 @@ class ImageCompressorBridge {
       try {
         final result = await compress(
           file: entry.file,
-          maxWidth: entry.maxWidth,
-          maxHeight: entry.maxHeight,
           quality: entry.quality,
           format: entry.format,
           onProgress: (percent, stage) {
@@ -285,9 +277,9 @@ class ImageCompressorBridge {
     ''';
     final fn = js.context.callMethod('eval', [jsCode]);
 
-    final jsFiles = results.map((r) {
-      return js.JsObject.jsify({'name': r.outputName, 'data': r.dataUrl});
-    }).toList();
+    final jsFiles = js.JsObject.jsify(
+      results.map((r) => {'name': r.outputName, 'data': r.dataUrl}).toList(),
+    );
 
     return fn.callMethod('call', [js.context, jsFiles]);
   }
@@ -411,8 +403,6 @@ class BatchFileEntry {
     required this.previewUrl,
     this.format = 'image/jpeg',
     this.quality = 0.8,
-    this.maxWidth = 1280,
-    this.maxHeight = 1280,
   });
 
   /// فایل اصلی انتخاب‌شده توسط کاربر.
@@ -426,12 +416,6 @@ class BatchFileEntry {
 
   /// کیفیت خروجیِ این فایل (0.1..1.0).
   double quality;
-
-  /// حداکثر عرض خروجیِ این فایل.
-  int maxWidth;
-
-  /// حداکثر ارتفاع خروجیِ این فایل.
-  int maxHeight;
 
   /// درصد پیشرفت پردازشِ این فایل (0..100).
   int percent = 0;

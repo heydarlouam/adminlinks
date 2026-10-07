@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8">
+  <title>ZIP Builder Test</title>
+</head>
+<body>
+  <h3>ZIP test page</h3>
+  <script type="module" src="image_compressor.js"></script>
+  <script>
+    window.runZipTest = async function () {
+      const out = {};
+
+      out.buildZipDefined = typeof window.buildZip === 'function';
+
+      // ساخت یک عکس کوچک به‌عنوان data URL
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 16;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 16, 16);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      out.dataUrlLength = dataUrl.length;
+      const imageFile = new File(
+        [await (await fetch(dataUrl)).blob()],
+        'dimensions.jpg',
+        { type: 'image/jpeg' }
+      );
+      const compressedImage = await window.compressImageFile(
+        imageFile,
+        { quality: 0.5, format: 'image/jpeg' }
+      );
+      out.originalWidth = compressedImage.originalWidth;
+      out.originalHeight = compressedImage.originalHeight;
+      out.compressedWidth = compressedImage.width;
+      out.compressedHeight = compressedImage.height;
+      out.dimensionsPreserved =
+        compressedImage.width === compressedImage.originalWidth &&
+        compressedImage.height === compressedImage.originalHeight;
+
+      // ۱) آرایه‌ی واقعی JS (مدلی که باید کار کند)
+      const goodFiles = [
+        { name: 'a.jpg', data: dataUrl },
+        { name: 'b.jpg', data: dataUrl },
+      ];
+      const goodBlob = window.buildZip(goodFiles);
+      out.goodBlobSize = goodBlob ? goodBlob.size : null;
+      const goodZipBytes = new Uint8Array(await goodBlob.arrayBuffer());
+      const endOffset = goodZipBytes.length - 22;
+      out.goodZipEntryCount =
+        goodZipBytes[endOffset + 8] | (goodZipBytes[endOffset + 9] << 8);
+      out.hasFirstFileHeader =
+        new DataView(goodZipBytes.buffer).getUint32(0, true) === 0x04034b50;
+
+      // ۲) ورودی خالی باید خطا بدهد، نه اینکه ZIP خالی بسازد.
+      try {
+        window.buildZip([]);
+        out.emptyInputRejected = false;
+      } catch (_) {
+        out.emptyInputRejected = true;
+      }
+
+      // ۳) چیزی که Dart می‌فرستد: لیست Dart به‌جای آرایه‌ی JS
+      // (شبیه‌سازی: آبجکت با length تعریف‌نشده)
+      const fakeDartList = {
+        0: { name: 'a.jpg', data: dataUrl },
+        1: { name: 'b.jpg', data: dataUrl },
+      };
+      let loopCount = -1;
+      try {
+        window.buildZip(fakeDartList);
+        loopCount = 'accepted';
+      } catch (e) {
+        loopCount = 'error: ' + e.message;
+      }
+      out.fakeListLength = fakeDartList.length;
+      out.fakeListLoopCount = loopCount;
+
+      return out;
+    };
+  </script>
+</body>
+</html>

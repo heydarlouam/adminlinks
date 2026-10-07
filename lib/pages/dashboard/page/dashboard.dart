@@ -48,8 +48,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _compressorReady = false;
 
   // تنظیمات فشرده‌سازی
-  int _compressMaxWidth = 1280;
-  int _compressMaxHeight = 1280;
   double _compressQuality = 0.8;
   String _compressFormat = 'image/jpeg';
 
@@ -328,8 +326,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final result = await ImageCompressorBridge.compress(
         file: file,
-        maxWidth: _compressMaxWidth,
-        maxHeight: _compressMaxHeight,
         quality: _compressQuality,
         format: _compressFormat,
         onProgress: (percent, stage) {
@@ -382,7 +378,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       // ساخت پیش‌نمایش برای هر فایل
       final entries = <BatchFileEntry>[];
+      final existingFiles = _batchEntries
+          .map(
+            (entry) =>
+                '${entry.file.name}:${entry.file.size}:${entry.file.lastModified}',
+          )
+          .toSet();
       for (final file in files) {
+        final fileKey = '${file.name}:${file.size}:${file.lastModified}';
+        if (!existingFiles.add(fileKey)) continue;
+
         String previewUrl = '';
         try {
           final reader = html.FileReader();
@@ -398,17 +403,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
             previewUrl: previewUrl,
             format: _compressFormat,
             quality: _compressQuality,
-            maxWidth: _compressMaxWidth,
-            maxHeight: _compressMaxHeight,
           ),
         );
       }
 
       if (!mounted) return;
-      setState(() => _batchEntries = entries);
-      _bloc.add(const DashboardCompressBatchCleared());
+      if (entries.isNotEmpty) {
+        setState(() => _batchEntries = [..._batchEntries, ...entries]);
+        _bloc.add(const DashboardCompressBatchCleared());
+      }
       _showInfoSnackbar(
-        '✅ ${entries.length} عکس انتخاب شد — تنظیمات هر کدام را بررسی کنید',
+        entries.isEmpty
+            ? 'ℹ️ عکس جدیدی به فهرست اضافه نشد'
+            : '✅ ${entries.length} عکس اضافه شد — تنظیمات هر کدام را بررسی کنید',
         Colors.green,
       );
     } catch (e) {
@@ -448,6 +455,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _clearBatch() {
     setState(() => _batchEntries = []);
+    _bloc.add(const DashboardCompressBatchCleared());
+  }
+
+  void _removeBatchEntry(int index) {
+    setState(() => _batchEntries.removeAt(index));
+    _bloc.add(const DashboardCompressBatchCleared());
+  }
+
+  void _updateBatchEntry(BatchFileEntry entry, VoidCallback update) {
+    setState(() {
+      update();
+      entry
+        ..result = null
+        ..error = null
+        ..percent = 0;
+    });
     _bloc.add(const DashboardCompressBatchCleared());
   }
 
@@ -1365,40 +1388,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (hasImage && !isProcessing) ...[
             const SizedBox(height: 14),
 
-            // ابعاد
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    initialValue: '$_compressMaxWidth',
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'حداکثر عرض',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (v) =>
-                        _compressMaxWidth = int.tryParse(v) ?? 1280,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextFormField(
-                    initialValue: '$_compressMaxHeight',
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'حداکثر ارتفاع',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (v) =>
-                        _compressMaxHeight = int.tryParse(v) ?? 1280,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
             // کیفیت
             Row(
               children: [
@@ -1875,14 +1864,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
 
           // --- دکمه شروع ---
-          if (hasFiles && !isProcessing && result == null) ...[
+          if (hasFiles && !isProcessing) ...[
             const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _runBatchCompress,
                 icon: const Icon(Typicons.upload),
-                label: Text('شروع کم‌کردن حجم ${_batchEntries.length} عکس'),
+                label: Text(
+                  'فشرده‌سازی و ساخت ZIP از ${_batchEntries.length} عکس',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF6A1B9A),
                   foregroundColor: Colors.white,
@@ -2032,8 +2023,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// کارتِ یک فایل در حالت دسته‌ای: پیش‌نمایش، تنظیمات (فرمت/کیفیت)،
-  /// پروگرس بار و خروجیِ همان فایل.
+  /// کارتِ یک فایل در حالت دسته‌ای: پیش‌نمایش، تنظیمات، پروگرس و نتیجه.
   Widget _buildBatchFileCard(DashboardState state, int index) {
     final entry = _batchEntries[index];
     final isProcessing = state.batchStatus == CompressStatus.processing;
@@ -2133,21 +2123,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-              // دکمه دانلودِ همان فایل
-              if (result != null)
+              if (!isProcessing)
                 IconButton(
-                  tooltip: 'دانلود این فایل',
-                  icon: const Icon(
-                    Typicons.download_outline,
-                    color: Color(0xFF6A1B9A),
-                    size: 20,
-                  ),
-                  onPressed: result.download,
+                  tooltip: 'حذف این عکس',
+                  icon: const Icon(Icons.close, color: Colors.red, size: 20),
+                  onPressed: () => _removeBatchEntry(index),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
             ],
           ),
+
+          if (result != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildBatchPreview(
+                    label: 'قبل',
+                    imageUrl: entry.previewUrl,
+                    size: _formatBytes(entry.originalSize),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _buildBatchPreview(
+                    label: 'بعد',
+                    imageUrl: result.previewUrl,
+                    size: result.compressedSizeText,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'کاهش حجم: ${result.savedPercent.toStringAsFixed(1)}%',
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                ),
+                Text(
+                  'ابعاد خروجی: ${result.width} × ${result.height}',
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                ),
+                Text(
+                  'کیفیت: ${(result.quality * 100).round()}%',
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                ),
+                Text(
+                  'فرمت: ${_formatLabel(result.format)}',
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
 
           // --- پروگرس بارِ این فایل ---
           if (isProcessing || entry.percent > 0) ...[
@@ -2178,83 +2209,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
 
-          // --- تنظیمات این فایل (قبل از شروع) ---
-          if (!isProcessing && result == null && !entry.hasError) ...[
+          // --- تنظیمات این فایل ---
+          if (!isProcessing) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                // فرمت
+                const Text(
+                  'کیفیت:',
+                  style: TextStyle(fontSize: 10, color: Colors.grey),
+                ),
                 Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<String>(
-                    value: _batchFormatValue(entry.format),
-                    isDense: true,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'image/jpeg',
-                        child: Text('JPG', style: TextStyle(fontSize: 11)),
-                      ),
-                      DropdownMenuItem(
-                        value: 'image/webp',
-                        child: Text('WEBP', style: TextStyle(fontSize: 11)),
-                      ),
-                      DropdownMenuItem(
-                        value: 'image/png',
-                        child: Text('PNG', style: TextStyle(fontSize: 11)),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setState(() => entry.format = v);
-                    },
+                  child: Slider(
+                    value: entry.quality,
+                    min: 0.1,
+                    max: 1.0,
+                    divisions: 18,
+                    label: '${(entry.quality * 100).round()}%',
+                    onChanged: (value) =>
+                        _updateBatchEntry(entry, () => entry.quality = value),
                   ),
                 ),
-                const SizedBox(width: 8),
-                // کیفیت
-                Expanded(
-                  flex: 3,
-                  child: Row(
-                    children: [
-                      const Text(
-                        'کیفیت:',
-                        style: TextStyle(fontSize: 10, color: Colors.grey),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: entry.quality,
-                          min: 0.1,
-                          max: 1.0,
-                          divisions: 18,
-                          label: '${(entry.quality * 100).round()}%',
-                          onChanged: (v) => setState(() => entry.quality = v),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          '${(entry.quality * 100).round()}%',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    '${(entry.quality * 100).round()}%',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
+            DropdownButtonFormField<String>(
+              value: _batchFormatValue(entry.format),
+              isDense: true,
+              decoration: const InputDecoration(
+                labelText: 'فرمت خروجی',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'image/jpeg', child: Text('JPG')),
+                DropdownMenuItem(value: 'image/webp', child: Text('WEBP')),
+                DropdownMenuItem(value: 'image/png', child: Text('PNG')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                _updateBatchEntry(entry, () => entry.format = value);
+              },
+            ),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildBatchPreview({
+    required String label,
+    required String imageUrl,
+    required String size,
+  }) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            color: Color(0xFF6A1B9A),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 84,
+            width: double.infinity,
+            color: Colors.grey.shade100,
+            child: imageUrl.isEmpty
+                ? const Icon(Icons.broken_image)
+                : Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.broken_image),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(size, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+      ],
     );
   }
 

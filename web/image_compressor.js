@@ -37,19 +37,9 @@ function loadImageFromFile(file) {
 
 // ---------- Utility: Compress image via Canvas ----------
 function compressImage(img, options) {
-  const {
-    maxWidth = img.naturalWidth,
-    maxHeight = img.naturalHeight,
-    quality = 0.8,
-    format = "image/jpeg",
-  } = options;
-
-  let { naturalWidth: w, naturalHeight: h } = img;
-  if (w > maxWidth || h > maxHeight) {
-    const ratio = Math.min(maxWidth / w, maxHeight / h);
-    w = Math.round(w * ratio);
-    h = Math.round(h * ratio);
-  }
+  const { quality = 0.8, format = "image/jpeg" } = options;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
 
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -86,7 +76,7 @@ window.testImageCompressor = function () {
  * کم‌کردن حجم عکس با گزارش پیشرفت
  *
  * @param {File} file
- * @param {Object} options - { maxWidth, maxHeight, quality, format }
+ * @param {Object} options - { quality, format }
  * @param {Function} onProgress - (percent, stageText) => void
  * @returns {Promise<Object>}
  */
@@ -96,8 +86,6 @@ window.compressImageFile = async function (
   onProgress = () => {}
 ) {
   const {
-    maxWidth = 1920,
-    maxHeight = 1920,
     quality = 0.8,
     format = "image/jpeg",
   } = options;
@@ -111,10 +99,8 @@ window.compressImageFile = async function (
   onProgress(5, "در حال بارگذاری عکس...");
   const img = await loadImageFromFile(file);
 
-  onProgress(40, "در حال تغییر اندازه و فشرده‌سازی...");
+  onProgress(40, "در حال فشرده‌سازی با حفظ ابعاد اصلی...");
   const { blob, width, height, canvas } = await compressImage(img, {
-    maxWidth,
-    maxHeight,
     quality,
     format,
   });
@@ -225,11 +211,19 @@ window.downloadBlob = function (blob, filename) {
    * @returns {Blob} فایل ZIP
    */
   window.buildZip = function (files) {
+    if (!Array.isArray(files) || files.length === 0) {
+      throw new Error("ZIP requires at least one file");
+    }
+
     const chunks = [];
     const centralDirectory = [];
     let offset = 0;
 
     for (const file of files) {
+      if (!file || typeof file.name !== "string" || file.data == null) {
+        throw new Error("Invalid ZIP file entry");
+      }
+
       const nameBytes = strToBytes(file.name);
       let data = file.data;
       // پشتیبانی از data URL (base64)
@@ -244,6 +238,9 @@ window.downloadBlob = function (blob, filename) {
       }
       if (!(data instanceof Uint8Array)) {
         data = new Uint8Array(data);
+      }
+      if (data.length === 0) {
+        throw new Error(`ZIP entry is empty: ${file.name}`);
       }
       const crc = crc32(data);
       const size = data.length;
