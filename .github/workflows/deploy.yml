@@ -356,6 +356,78 @@ jobs:
           print("✅ Supabase configuration injected into lib/main.dart")
           PYEOF
 
+
+      - name: Inject Upload API URL
+        env:
+          UPLOAD_SUPABASE_URL: ${{ steps.payload.outputs.supabase_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 <<'PYEOF'
+          import os
+          import re
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          project_url = os.environ["UPLOAD_SUPABASE_URL"].strip().rstrip("/")
+          parsed = urlparse(project_url)
+
+          if parsed.scheme != "https" or not parsed.hostname:
+              raise SystemExit("Invalid Upload Supabase URL")
+
+          if not parsed.hostname.endswith(".supabase.co"):
+              raise SystemExit("Invalid Supabase project hostname")
+
+          if parsed.path or parsed.query or parsed.fragment:
+              raise SystemExit("Pass only the Supabase project base URL")
+
+          new_url = project_url + "/functions/v1/Upload_Api"
+
+          api_file = Path("lib/core/network/api_config.dart")
+          content = api_file.read_text(encoding="utf-8")
+
+          pattern = (
+              r"(static\s+const\s+String\s+uploadApiUrl\s*=\s*)"
+              r"'[^']*'"
+          )
+
+          updated, count = re.subn(
+              pattern,
+              lambda m: m.group(1) + "'" + new_url + "'",
+              content
+          )
+
+          if count != 1:
+              raise SystemExit(f"Expected one uploadApiUrl declaration, found {count}")
+
+          api_file.write_text(updated, encoding="utf-8")
+
+          uploader = Path("lib/pages/global/uplouad_arvan.dart")
+          source = uploader.read_text(encoding="utf-8")
+
+          source, count = re.subn(
+              r"'serverUrl'\s*:\s*'[^']*'",
+              "'serverUrl': ApiConfig.uploadApiUrl",
+              source
+          )
+
+          if count != 1:
+              raise SystemExit(f"Expected one serverUrl setting, found {count}")
+
+          import_line = "import 'package:adminlinks/core/network/api_config.dart';"
+
+          if import_line not in source:
+              source = import_line + "\n" + source
+
+          uploader.write_text(source, encoding="utf-8")
+
+          print("Upload API configuration injected.")
+          print("Upload API host:", parsed.hostname)
+          PYEOF      
+
+
+
       # =========================================================
       # 8. Build Flutter Web
       # =========================================================
