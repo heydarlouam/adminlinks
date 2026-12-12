@@ -384,38 +384,51 @@ jobs:
 
           new_url = project_url + "/functions/v1/Upload_Api"
 
+          # Update ApiConfig
           api_file = Path("lib/core/network/api_config.dart")
           content = api_file.read_text(encoding="utf-8")
 
-          pattern = (
+          api_pattern = (
               r"(static\s+const\s+String\s+uploadApiUrl\s*=\s*)"
               r"'[^']*'"
           )
 
-          updated, count = re.subn(
-              pattern,
+          updated, api_count = re.subn(
+              api_pattern,
               lambda m: m.group(1) + "'" + new_url + "'",
               content
           )
 
-          if count != 1:
-              raise SystemExit(f"Expected one uploadApiUrl declaration, found {count}")
+          if api_count != 1:
+              raise SystemExit(
+                  f"Expected one uploadApiUrl declaration, found {api_count}"
+              )
 
           api_file.write_text(updated, encoding="utf-8")
 
+          # Update uploader (supports both old and already-updated forms)
           uploader = Path("lib/pages/global/uplouad_arvan.dart")
           source = uploader.read_text(encoding="utf-8")
 
-          source, count = re.subn(
-              r"'serverUrl'\s*:\s*'[^']*'",
-              "'serverUrl': ApiConfig.uploadApiUrl",
+          server_pattern = (
+              r"(['\"]serverUrl['\"]\s*:\s*)"
+              r"(?:'[^']*'|ApiConfig\.uploadApiUrl)"
+          )
+
+          source, server_count = re.subn(
+              server_pattern,
+              lambda m: m.group(1) + "ApiConfig.uploadApiUrl",
               source
           )
 
-          if count != 1:
-              raise SystemExit(f"Expected one serverUrl setting, found {count}")
+          if server_count != 1:
+              raise SystemExit(
+                  f"Expected one serverUrl setting, found {server_count}"
+              )
 
-          import_line = "import 'package:adminlinks/core/network/api_config.dart';"
+          import_line = (
+              "import 'package:adminlinks/core/network/api_config.dart';"
+          )
 
           if import_line not in source:
               source = import_line + "\n" + source
@@ -424,9 +437,7 @@ jobs:
 
           print("Upload API configuration injected.")
           print("Upload API host:", parsed.hostname)
-          PYEOF      
-
-
+          PYEOF
 
       # =========================================================
       # 8. Build Flutter Web
